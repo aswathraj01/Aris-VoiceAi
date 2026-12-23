@@ -12,9 +12,10 @@ function parseAudioRequest(input) {
 
 function resolveDevice(query, devices, defaultId = '') {
   const normalized = String(query || '').trim().replace(/^['\"]|['\"]$/g, '').toLocaleLowerCase();
+  if (!normalized) return { error: 'Please specify an audio device name.' };
   if (['default', 'system default', 'windows default'].includes(normalized)) return { id: '', name: 'Windows default' };
   const candidates = (Array.isArray(devices) ? devices : []).filter((device) =>
-    typeof device.id === 'string' && typeof device.name === 'string'
+    device && typeof device.id === 'string' && typeof device.name === 'string'
   );
   const exact = candidates.filter((device) => {
     const name = device.name.toLocaleLowerCase();
@@ -35,8 +36,8 @@ function resolveDevice(query, devices, defaultId = '') {
 function validateAudioSettings(value, devices) {
   const inputDevices = Array.isArray(devices?.inputs) ? devices.inputs : [];
   const outputDevices = Array.isArray(devices?.outputs) ? devices.outputs : [];
-  const inputDeviceId = typeof value?.inputDeviceId === 'string' && inputDevices.some((device) => device.id === value.inputDeviceId) ? value.inputDeviceId : '';
-  const outputDeviceId = typeof value?.outputDeviceId === 'string' && outputDevices.some((device) => device.id === value.outputDeviceId) ? value.outputDeviceId : '';
+  const inputDeviceId = typeof value?.inputDeviceId === 'string' && inputDevices.some((device) => device?.id === value.inputDeviceId) ? value.inputDeviceId : '';
+  const outputDeviceId = typeof value?.outputDeviceId === 'string' && outputDevices.some((device) => device?.id === value.outputDeviceId) ? value.outputDeviceId : '';
   return { inputDeviceId, outputDeviceId, allowVoiceDeviceSwitching: value?.allowVoiceDeviceSwitching === true };
 }
 

@@ -25,3 +25,15 @@ test('resolves exact names, unique partial names, and default without ambiguity'
 test('validates persisted choices against the discovered device list', () => {
   assert.deepEqual(validateAudioSettings({ inputDeviceId: 'bad', outputDeviceId: 'out-2', allowVoiceDeviceSwitching: true }, { inputs: devices.slice(0, 1), outputs: devices.slice(1) }), { inputDeviceId: '', outputDeviceId: 'out-2', allowVoiceDeviceSwitching: true });
 });
+
+test('rejects blank device queries instead of selecting the only discovered device', () => {
+  for (const query of ['', '  ', '""', null]) {
+    assert.equal(resolveDevice(query, devices.slice(0, 1)).error, 'Please specify an audio device name.');
+  }
+});
+
+test('ignores malformed device entries during resolution and setting validation', () => {
+  const malformed = [null, {}, undefined, devices[0]];
+  assert.deepEqual(resolveDevice('USB Microphone', malformed), { id: 'mic-1', name: 'USB Microphone' });
+  assert.deepEqual(validateAudioSettings({ inputDeviceId: 'mic-1', outputDeviceId: 'bad' }, { inputs: malformed, outputs: [null] }), { inputDeviceId: 'mic-1', outputDeviceId: '', allowVoiceDeviceSwitching: false });
+});
