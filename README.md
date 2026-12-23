@@ -1,17 +1,55 @@
-# ARIS
+# ARIS • Local-first desktop voice assistant
+
+![Windows](https://img.shields.io/badge/Platform-Windows_10%2F11-0078D4) ![Electron](https://img.shields.io/badge/Desktop-Electron-47848F) ![Voice](https://img.shields.io/badge/Voice-Offline-2E8B57)
 
 ARIS (A-R-I-S) is a Windows desktop assistant project. The first release is a local-first MVP: a lightweight status overlay, voice interaction, a small allowlisted set of computer actions, and user-controlled preferences.
 
 The MVP does not attempt unrestricted computer control or self-modifying behavior. Actions are added through reviewed tools with narrow permissions. User rules and preferences remain editable by the owner.
 
-## Project status
+## ✨ Features
+
+- Tray-controlled offline wake-word listening; microphone off on launch.
+- Local replies using Ollama, offline Vosk recognition and Windows speech output.
+- Separate audio device selection and optional voice-driven switching.
+- Narrow, allowlisted actions and owner-approved filename search.
+- Editable preferences, diagnostic console and per-user installer.
+
+## 🚀 Quick start
+
+Requires Windows 10/11 x64, Node.js LTS, Python 3.11+ and optionally Ollama for local model replies. From PowerShell in the cloned repository:
+
+```powershell
+npm ci
+npm start
+```
+
+For offline voice setup, run:
+
+```powershell
+powershell -NoProfile -File scripts/setup_voice.ps1
+ollama pull qwen3:8b
+```
+
+Enable **Microphone wake word** from the notification-area tray. Say “Hey ARIS” to begin; turn off the tray toggle to stop listening. Use **Audio Settings** to choose a microphone or speaker and enable optional voice switching. See the [developer guide](docs/DEVELOPMENT.md) for privacy controls and troubleshooting.
+
+## 🧪 Development and tests
+
+```powershell
+npm run check
+npm run test:tools
+npm run debug
+```
+
+The first two commands check source syntax and run automated local action, preference and audio-selection tests. They do not verify real microphone, speaker, wake-word or Windows installer behavior. For hardware checks and Windows packaging, follow the [developer guide](docs/DEVELOPMENT.md).
+
+## 📦 Project status
 
 See [the project plan](docs/PROJECT_PLAN.md), [architecture](docs/ARCHITECTURE.md), [security model](docs/SECURITY.md), and [developer guide](docs/DEVELOPMENT.md). The Windows status shell is in place, and Section 2 adds tray-controlled, offline wake-word listening with local speech output. The microphone is off at startup; enable “Microphone wake word” from the Windows notification-area tray menu to let ARIS listen locally for “ARIS” or “Hey ARIS.” A wake-only phrase gets a short “Mm-hmm” acknowledgment. `npm run debug` opens the diagnostic console. Section 3 adds deterministic Chrome/Gmail launch and filename-only search in owner-approved folders. Section 4 adds explicit local preference capture with a tray-accessible review/edit/delete file. Section 5 adds a per-user Windows installer, an opt-in tray action for offline voice setup, and a separate audio settings window to detect/select microphones and speakers and optionally switch ARIS audio routes by voice. See the [developer guide](docs/DEVELOPMENT.md) for one-time voice setup and hotkeys.
 
-## User rules
+## 🔒 User rules
 
 `USER_RULES.md` is intentionally blank so the owner can define ARIS's behavior. Until rules are added, the application follows the fixed safety controls in the code and [security model](docs/SECURITY.md).
 
-## License
+## 📄 License
 
 No license has been selected yet. Do not redistribute this project until its owner chooses one.
