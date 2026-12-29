@@ -53,3 +53,19 @@ See [the project plan](docs/PROJECT_PLAN.md), [architecture](docs/ARCHITECTURE.m
 ## 📄 License
 
 No license has been selected yet. Do not redistribute this project until its owner chooses one.
+
+### Offline verification (development)
+
+After the one-time package and model downloads, disconnect internet while leaving the
+local Ollama service running. Launch with `npm start`, enable the microphone in
+the tray, say “Hey Iris”, wait for “Mm-hmm”, then ask an offline question such as
+“What is 2 plus 2?” Verify a spoken reply, a second question without repeating
+the wake word, and automatic return to wake mode after the selected silence
+timeout. Disable the microphone in the tray and confirm it no longer responds.
+Opening websites or YouTube requires connectivity; speech and model responses
+do not. No API keys are required.
+
+Run `python scripts/test_voice_worker.py` for six hardware-free regression
+tests (wake parsing, sample rate changes, silence deadlines, transcript
+segments and missing model). `npm run test:tools` includes local-model endpoint
+checks. These do not replace a real Windows microphone and speaker test.
