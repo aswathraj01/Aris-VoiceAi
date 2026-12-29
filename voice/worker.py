@@ -23,7 +23,7 @@ DEFAULT_CONVERSATION_TIMEOUT = 15
 conversation_timeout_seconds = DEFAULT_CONVERSATION_TIMEOUT
 conversation_active = False
 last_voice_activity_at = 0.0
-WAKE_GRAMMAR = json.dumps(["aries", "hey aries", "iris", "hey iris", "irish", "hey irish", "aris", "hey aris", "[unk]"])
+WAKE_GRAMMAR = json.dumps(["hey aris", "hey iris", "aris", "iris", "[unk]"])
 WAKE_ACKNOWLEDGMENT = "Mm-hmm."
 DEBUG_MODE = os.environ.get("ARIS_DEBUG") == "1"
 MAX_WAKE_BUFFER_BLOCKS = 64
@@ -248,9 +248,19 @@ def acknowledge_and_listen():
     begin_command_capture(conversation=True)
 
 
+def wake_candidate(text):
+    """Treat constrained recognition as a candidate, never as authorization."""
+    words = str(text or "").lower().split()
+    if words and words[0] == "[unk]":
+        words = words[1:]
+    return " ".join(words) in {"aris", "iris", "hey aris", "hey iris"}
+
+
 def wake_tail(text):
     words = str(text or "").lower().split()
-    names = {"aris", "aries", "iris", "irish"}
+    if "[unk]" in words:
+        return None
+    names = {"aris", "iris"}
     if len(words) >= 2 and words[0] == "hey" and words[1] in names:
         return " ".join(words[2:])
     if words and words[0] in names:
@@ -309,13 +319,14 @@ def process_audio():
         result = json.loads(recognizer.Result())
         text = result.get("text", "").strip()
         if mode == "wake":
-            tail = wake_tail(text)
-            if tail is None:
+            if not wake_candidate(text):
                 wake_audio_buffer = []
                 return
             full_text = transcribe_audio(wake_audio_buffer)
             full_tail = wake_tail(full_text)
             wake_audio_buffer = []
+            if full_tail is None:
+                return
             if full_tail:
                 start_conversation()
                 finish_command(full_tail)

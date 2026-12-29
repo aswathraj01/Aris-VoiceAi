@@ -65,7 +65,9 @@ timeout. Disable the microphone in the tray and confirm it no longer responds.
 Opening websites or YouTube requires connectivity; speech and model responses
 do not. No API keys are required.
 
-Run `python scripts/test_voice_worker.py` for six hardware-free regression
+Run `python scripts/test_voice_worker.py` for hardware-free regression
 tests (wake parsing, sample rate changes, silence deadlines, transcript
-segments and missing model). `npm run test:tools` includes local-model endpoint
+segments, independent wake confirmation and missing model). `npm run test:tools` includes local-model endpoint
 checks. These do not replace a real Windows microphone and speaker test.
+
+Wake recognition intentionally requires independent confirmation by the unrestricted recognizer. Similar-sounding words such as Irish or Aries are rejected; this can also miss a valid wake phrase. Use the two-stage wake/acknowledgment/command flow rather than relying on recognition of a single combined utterance.

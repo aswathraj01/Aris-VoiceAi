@@ -22,6 +22,7 @@ class VoiceTests(unittest.TestCase):
         worker.armed = True
         worker.mode = "idle"
         worker.active_sample_rate = 16000
+        worker.wake_audio_buffer = []
 
     def test_wake_grammar_does_not_accept_ordinary_phrase(self):
         self.assertIsNone(worker.wake_tail("here is the answer"))
@@ -29,6 +30,46 @@ class VoiceTests(unittest.TestCase):
         self.assertIsNone(worker.wake_tail("talk to iris"))
         self.assertEqual(worker.wake_tail("hey aris open chrome"), "open chrome")
         self.assertEqual(worker.wake_tail("iris"), "")
+
+    def test_candidate_requires_exact_grammar(self):
+        for phrase in ("iris", "hey aris", "[unk] hey iris"):
+            self.assertTrue(worker.wake_candidate(phrase), phrase)
+        for phrase in ("[unk]", "[unk] [unk] iris", "hey irish", "iris [unk]", "hey iris open chrome"):
+            self.assertFalse(worker.wake_candidate(phrase), phrase)
+
+    def test_full_recognizer_rejects_homophones_and_unknown(self):
+        for phrase in ("irish coffee", "hey aries", "[unk] iris", "hey iris [unk] open chrome"):
+            self.assertIsNone(worker.wake_tail(phrase), phrase)
+
+    def test_wake_candidates_require_full_confirmation(self):
+        for full_text, expected in (("here is the answer", None), ("irish coffee", None),
+                                    ("hey iris [unk]", None), ("iris", ""),
+                                    ("hey aris open chrome", "open chrome")):
+            with self.subTest(full_text=full_text):
+                worker.mode = "wake"
+                worker.wake_audio_buffer = []
+                worker.recognizer = Mock()
+                worker.recognizer.AcceptWaveform.return_value = True
+                worker.recognizer.Result.return_value = '{"text":"[unk] hey iris"}'
+                worker.AUDIO_QUEUE.put(b"audio")
+                with patch.object(worker, "transcribe_audio", return_value=full_text) as transcribe, patch.object(worker, "acknowledge_and_listen") as ack, patch.object(worker, "start_conversation") as start, patch.object(worker, "finish_command") as finish, patch.object(worker, "send") as send:
+                    worker.process_audio()
+                    transcribe.assert_called_once_with([b"audio"])
+                    self.assertEqual(worker.wake_audio_buffer, [])
+                    if expected is None:
+                        self.assertEqual(worker.mode, "wake")
+                        ack.assert_not_called()
+                        start.assert_not_called()
+                        finish.assert_not_called()
+                        send.assert_not_called()
+                    elif expected == "":
+                        ack.assert_called_once()
+                        start.assert_not_called()
+                        finish.assert_not_called()
+                    else:
+                        ack.assert_not_called()
+                        start.assert_called_once()
+                        finish.assert_called_once_with(expected)
 
     def test_actual_device_rate_precedes_recognition(self):
         def open_stream():
