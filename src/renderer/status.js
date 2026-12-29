@@ -5,7 +5,8 @@ const labels = {
   thinking: ['Thinking', 'Processing on this computer'],
   working: ['Working', 'Running an approved task'],
   speaking: ['Speaking', 'Responding to you'],
-  paused: ['Paused', 'Voice service needs attention']
+  interrupted: ['Interrupted', 'Returning to wake mode'],
+  paused: ['Voice unavailable', 'Voice service needs attention']
 };
 
 const statusNode = document.getElementById('status');

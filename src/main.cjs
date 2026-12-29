@@ -160,7 +160,7 @@ function setMessage(value) {
 }
 
 function setStatus(nextStatus) {
-  const allowed = new Set(['idle', 'armed', 'listening', 'thinking', 'working', 'speaking', 'paused']);
+  const allowed = new Set(['idle', 'armed', 'listening', 'thinking', 'working', 'speaking', 'paused', 'interrupted']);
   if (!allowed.has(nextStatus)) return;
   status = nextStatus;
   publish('aris:mic', wakeWordEnabled);
@@ -402,7 +402,7 @@ function cancelCurrentTurn() {
   if (wakeWordEnabled) createVoiceWorker();
   setMessage('');
   if (wakeWordEnabled) {
-    setStatus('thinking');
+    setStatus('interrupted');
     setDetail('Cancelled. Returning to the wake word…');
   } else {
     setStatus('idle');
@@ -648,8 +648,8 @@ function createTray() {
 
 function createOverlay() {
   overlay = new BrowserWindow({
-    width: 440,
-    height: 152,
+    width: 470,
+    height: 166,
     show: false,
     frame: false,
     transparent: true,

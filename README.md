@@ -1,75 +1,62 @@
-# ARIS • Local-first desktop voice assistant
+# ARIS · Windows voice assistant
 
-![Windows](https://img.shields.io/badge/Platform-Windows_10%2F11-0078D4) ![Electron](https://img.shields.io/badge/Desktop-Electron-47848F) ![Voice](https://img.shields.io/badge/Voice-Offline-2E8B57)
+**Local speech recognition, local replies and Windows speech output.** ARIS lives in the notification area. You decide when it can listen.
 
-ARIS (A-R-I-S) is a Windows desktop assistant project. The first release is a local-first MVP: a lightweight status overlay, voice interaction, a small allowlisted set of computer actions, and user-controlled preferences.
+![ARIS listening in the Windows overlay, with microphone and cancel controls](docs/aris-listening.png)
 
-The MVP does not attempt unrestricted computer control or self-modifying behavior. Actions are added through reviewed tools with narrow permissions. User rules and preferences remain editable by the owner.
+The borderless avatar floats on your desktop and follows the voice worker and request state. Closed eyes mean the microphone is off. A mint ring marks active listening, a violet arc marks processing and a cyan mouth marks speech. Amber pause bars acknowledge an interruption. A red expression accompanies a recoverable error. Text labels, keyboard controls and reduced motion are supported. The animation indicates state, not audio amplitude.
 
-## ✨ Features
+## Start on Windows 10 or 11 x64
 
-- Tray-controlled offline wake-word listening; microphone off on launch.
-- Local replies using Ollama, offline Vosk recognition and Windows speech output.
-- Separate audio device selection and optional voice-driven switching.
-- Narrow, allowlisted actions and owner-approved filename search.
-- Editable preferences, diagnostic console and per-user installer.
-
-## 🚀 Quick start
-
-Requires Windows 10/11 x64, Node.js LTS, Python 3.11+ and optionally Ollama for local model replies. From PowerShell in the cloned repository:
+Use Node.js 24 with npm, 64-bit Python 3.12 or 3.13, an English Windows speech voice, and Ollama. Run the following from the repository root with internet access for the first installation.
 
 ```powershell
 npm ci
-npm start -- --offline
-```
-
-For offline voice setup, run:
-
-```powershell
-powershell -NoProfile -File scripts/setup_voice.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup_voice.ps1
 ollama pull qwen3:8b
 ```
 
-The `--offline` switch blocks browser actions. For local answers ARIS prefers qwen3:8b and can use an installed qwen2.5-coder:7b if the primary model is absent. An explicit ARIS_OLLAMA_MODEL is never silently substituted.
+Skip the pull if you already have `qwen3:8b` or `qwen2.5-coder:7b`. The first is preferred. To pin a downloaded model, set `$env:ARIS_OLLAMA_MODEL = 'qwen2.5-coder:7b'`. ARIS checks the local model inventory and rejects remote-backed entries. It never pulls a language model automatically.
 
-Enable **Microphone wake word** from the notification-area tray. Say “Hey Iris” to begin; turn off the tray toggle to stop listening. Use **Audio Settings** to choose a microphone or speaker and enable optional voice switching. See the [developer guide](docs/DEVELOPMENT.md) for privacy controls and troubleshooting.
+Voice setup creates a virtual environment under `%LOCALAPPDATA%\ARIS` and verifies the Vosk small US English 0.15 archive before extraction. An existing Indian English installation still works. Run setup again to add US English, or set `ARIS_VOSK_MODEL_DIR` to an extracted model directory.
 
-## 🧪 Development and tests
+### Start offline
+
+```powershell
+npm run offline
+```
+
+The equivalent executable switch is `ARIS.exe --offline`. This mode disables browser commands and the download-based setup action. Quit any running instance before switching modes. No API key is needed. ARIS uses loopback HTTP for model requests. When ARIS starts Ollama it sets `OLLAMA_NO_CLOUD=true`. For a separately managed Ollama instance, configure that setting on its server before starting it.
+
+1. Select **Enable microphone** on the overlay or **Microphone wake word** in the tray. Startup is always disarmed.
+2. Say **“Hey Iris”**, wait for “Mm-hmm,” then ask **“What is two plus two?”** You can also try one utterance, such as “Hey Iris, what is two plus two?”
+3. Ask a follow-up before the silence timeout. Choose 10, 15 or 20 seconds in **Audio Settings**.
+4. **Cancel turn** or **Ctrl+Alt+Shift+X** interrupts the turn and returns to wake mode. **Turn mic off** closes the worker and stops listening. **Ctrl+Alt+Shift+A** toggles the overlay.
+
+The unrestricted recognizer must independently confirm the wake phrase. The English Windows voice rendered “Hey ARIS” like “Harris” in testing. That ambiguous match stays blocked. Performance varies by accent and microphone.
+
+## What stays local
+
+| Capability | Behavior |
+| --- | --- |
+| Speech | Vosk processes input locally. Windows System.Speech renders a temporary WAV for playback. |
+| Answers | The current transcript, user rules and saved preferences go to the local model. No conversation history is saved by ARIS. |
+| Tools | Filename search is limited to approved folders. Explicit preferences and an action log are stored locally. Model text cannot run arbitrary commands. |
+| Browser | Standard `npm start` also supports Chrome, Gmail and YouTube commands. These may use the internet. |
+| Controls | Device switching by voice and startup at login are opt-in. Use the tray to review preferences, logs and audio routes. |
+
+## Verification
 
 ```powershell
 npm run check
 npm run test:tools
-npm run debug
+python -B scripts/test_voice_worker.py
+& "$env:LOCALAPPDATA\ARIS\venv\Scripts\python.exe" scripts/smoke_wake_word.py
+npm run test:ui
 ```
 
-The first two commands check source syntax and run automated local action, preference and audio-selection tests. They do not verify real microphone, speaker, wake-word or Windows installer behavior. For hardware checks and Windows packaging, follow the [developer guide](docs/DEVELOPMENT.md).
+The UI test launches Electron in offline mode with a disposable profile, synthetic audio and a private loopback Ollama server. It checks real recognition, inference, non-silent speech synthesis, error recovery, timeout, cancellation and microphone controls. It never opens a physical audio device. Add `-- --capture` to refresh the screenshot.
 
-## 📦 Project status
+**Candidate status** · See the [acceptance checklist](docs/ACCEPTANCE.md) for evidence and remaining checks. The Windows build is unsigned. No distribution license has been selected.
 
-See [the project plan](docs/PROJECT_PLAN.md), [architecture](docs/ARCHITECTURE.md), [security model](docs/SECURITY.md), and [developer guide](docs/DEVELOPMENT.md). The Windows status shell is in place, and Section 2 adds tray-controlled, offline wake-word listening with local speech output. The microphone is off at startup; enable “Microphone wake word” from the Windows notification-area tray menu to let ARIS listen locally for “Iris” or “Hey Iris.” A wake-only phrase gets a short “Mm-hmm” acknowledgment. `npm run debug` opens the diagnostic console. Section 3 adds deterministic Chrome/Gmail launch and filename-only search in owner-approved folders. Section 4 adds explicit local preference capture with a tray-accessible review/edit/delete file. Section 5 adds a per-user Windows installer, an opt-in tray action for offline voice setup, and a separate audio settings window to detect/select microphones and speakers and optionally switch ARIS audio routes by voice. See the [developer guide](docs/DEVELOPMENT.md) for one-time voice setup and hotkeys.
-
-## 🔒 User rules
-
-`USER_RULES.md` is intentionally blank so the owner can define ARIS's behavior. Until rules are added, the application follows the fixed safety controls in the code and [security model](docs/SECURITY.md).
-
-## 📄 License
-
-No license has been selected yet. Do not redistribute this project until its owner chooses one.
-
-### Offline verification (development)
-
-After the one-time package and model downloads, disconnect internet while leaving the
-local Ollama service running. Launch with `npm start -- --offline`, enable the microphone in
-the tray, say “Hey Iris”, wait for “Mm-hmm”, then ask an offline question such as
-“What is 2 plus 2?” Verify a spoken reply, a second question without repeating
-the wake word, and automatic return to wake mode after the selected silence
-timeout. Disable the microphone in the tray and confirm it no longer responds.
-Opening websites or YouTube requires connectivity; speech and model responses
-do not. No API keys are required.
-
-Run `python scripts/test_voice_worker.py` for hardware-free regression
-tests (wake parsing, sample rate changes, silence deadlines, transcript
-segments, independent wake confirmation and missing model). `npm run test:tools` includes local-model endpoint
-checks. These do not replace a real Windows microphone and speaker test.
-
-Wake recognition intentionally requires independent confirmation by the unrestricted recognizer. Similar-sounding words such as Irish or Aries are rejected; this can also miss a valid wake phrase. New setups use Vosk small US English 0.15. Run setup again to add it alongside an existing Indian English model, or use ARIS_VOSK_MODEL_DIR to select a model explicitly. The synthetic command "Hey Iris, open Chrome" passes at 22,050 and 48,000 Hz. The Windows voice pronounces "Hey ARIS" like "Harris", so that transcript stays blocked. Try "Hey Iris", wait for acknowledgment and then speak the command.
+[Developer guide](docs/DEVELOPMENT.md) · [Architecture](docs/ARCHITECTURE.md) · [Security](docs/SECURITY.md) · [Project plan](docs/PROJECT_PLAN.md)

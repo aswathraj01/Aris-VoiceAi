@@ -1,16 +1,12 @@
-# ARIS MVP project plan
+# ARIS project plan
 
-**Owner:** Aswath Raj  
-**Start:** November 8, 2026  
-**Target first release:** December 8, 2026
+**Owner** Aswath Raj
 
-## Goal
-
-Deliver a useful, reviewable Windows assistant MVP that can hear a spoken request, respond naturally, and perform a limited set of approved desktop tasks. The first month is a foundation, not a promise of general human-level computer ability.
+Review the [current Windows acceptance checklist](ACCEPTANCE.md) for measured results, known limitations and remaining release gates. The original milestones below are historical planning targets.
 
 ## Sections and acceptance criteria
 
-1. **Foundation and desktop shell** — repository documentation, clean application structure, always-on-top top-right status overlay, and tray lifecycle. Startup registration is available only in the installed build; Section 5 adds a per-user startup toggle. The overlay is mouse-transparent; tray controls remain available.
+1. **Foundation and desktop shell** — repository documentation, clean application structure, always-on-top top-right status overlay, and tray lifecycle. Startup registration is available only in the installed build; Section 5 adds a per-user startup toggle. The overlay includes keyboard-accessible microphone and cancel controls alongside the tray.
 2. **Voice conversation** — offline Vosk wake-word recognition, local Windows SAPI speech, explicit tray on/off control (off at startup), cancel behavior, local Ollama replies, and visible armed/listening/thinking/speaking states.
 3. **Safe task tools** — complete for the initial read-only scope: deterministic Chrome/Gmail launch and filename-only search in explicitly approved folders, plus a tray-accessible local action log. No arbitrary shell execution. Consequential actions remain out of scope until a confirmation broker exists.
 4. **Preferences and memory** — complete for the local MVP: “remember …” captures only explicit preferences; a tray item opens the JSON store for review, editing, or deletion. Preferences cannot grant permissions or change code.

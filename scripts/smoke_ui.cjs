@@ -68,6 +68,19 @@ async function run() {
     const waitState = state => page.locator('[data-state="' + state + '"]').waitFor({ timeout: 25000 });
     await waitState('idle');
     assert.equal(await page.locator('#mic').getAttribute('aria-pressed'), 'false');
+    async function checkAvatar(state) {
+      await waitState(state);
+      assert.equal(await page.locator('.visor .eye').count(), 2);
+      const info = await page.locator('.panel').evaluate(el => ({
+        transparent: getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0)' &&
+          getComputedStyle(el).backgroundImage === 'none' && getComputedStyle(el).borderWidth === '0px',
+        name: el.querySelector('[role=status]').textContent,
+        fits: el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth
+      }));
+      assert(info.transparent && info.name && info.fits, JSON.stringify(info));
+      console.log('Avatar:', state, info.name);
+    }
+    await checkAvatar('idle');
     await page.evaluate(() => {
       window.historyForTest = [];
       for (const event of ['onStatus', 'onDetail', 'onMessage']) {
@@ -75,12 +88,22 @@ async function run() {
       }
     });
     fs.writeFileSync(path.join(dir, 'fail-once'), '');
-    await page.locator('#mic').click();
-    await waitState('paused');
+    await page.keyboard.press('Tab');
+    assert(await page.locator('#mic').evaluate(el => document.activeElement === el));
+    await page.keyboard.press('Enter');
+    await checkAvatar('paused');
     assert.match(await page.locator('#detail').innerText(), /Microphone could not start/);
     await page.locator('#mic').click();
-    await waitState('armed');
-    await waitState('listening');
+    await checkAvatar('armed');
+    await checkAvatar('listening');
+    if (process.argv.includes('--capture')) {
+      await page.mouse.click(4, 4);
+      await page.screenshot({ path: 'docs/aris-listening.png', omitBackground: true });
+    }
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    assert.equal(await page.locator('.core').evaluate(el => getComputedStyle(el, '::before').animationName), 'none');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await checkAvatar('thinking');
     await page.waitForFunction(() => window.historyForTest.some(x => /thinking locally with/i.test(x)));
     await page.waitForFunction(() => window.historyForTest.filter(x => x === 'listening').length > 1, null, { timeout: 130000 });
     await waitState('listening');
@@ -99,10 +122,11 @@ async function run() {
       path.join(voice, 'synthesize.ps1'), path.join(dir, 'wake.wav'), 'Hey Iris'], { windowsHide: true });
     fs.writeFileSync(path.join(dir, 'hold'), '');
     await page.locator('#cancel').click();
-    await waitState('speaking');
+    await checkAvatar('speaking');
     for (let i = 0; i < 100 && !fs.existsSync(path.join(dir, 'playing')); i++) await sleep(100);
     assert(fs.existsSync(path.join(dir, 'playing')));
-    await page.locator('#cancel').click();
+    await page.locator('#cancel').press('Space');
+    await checkAvatar('interrupted');
     await waitState('armed');
     await page.locator('#mic').click();
     await waitState('idle');

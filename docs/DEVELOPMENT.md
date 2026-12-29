@@ -7,7 +7,7 @@
 - Python 3.11 or later.
 - Windows microphone access enabled for desktop apps. ARIS starts with its microphone disarmed; it opens the selected input only after you enable “Microphone wake word” from the notification-area tray menu.
 - Ollama for local language-model replies; `qwen3:8b` is the default model.
-- The project pins its desktop runtime in `package.json`; run `npm install` from the repository root.
+- The project pins its desktop runtime in `package.json`; run `npm ci` from the repository root.
 
 ## Run
 
@@ -41,7 +41,7 @@ The app is designed to stay in the notification area when its window is closed. 
 
 ## Build a Windows installer
 
-Install dependencies with `npm install`, then run `npm run pack:win` for an unpacked smoke build or `npm run dist:win` for the per-user NSIS installer in `dist/`. The candidate is unsigned. Windows Application Control can block packaging or launch. Use a trusted signing pipeline for distribution. The app does not install Python or Ollama. After installation, use the tray menu’s “Set up offline voice” action to install the pinned local Python packages and download the Vosk model. This step downloads the model once from the official Vosk host.
+Install dependencies with `npm ci`, then run `npm run pack:win` for an unpacked smoke build or `npm run dist:win` for the per-user NSIS installer in `dist/`. The candidate is unsigned. Windows Application Control can block packaging or launch. Use a trusted signing pipeline for distribution. The app does not install Python or Ollama. After installation, use the tray menu’s “Set up offline voice” action to install the pinned local Python packages and download the Vosk model. This step downloads the model once from the official Vosk host.
 
 The installer uses electron-builder’s NSIS target in assisted per-user mode, with a selectable install directory and no elevation request by default. See the [NSIS configuration reference](https://www.electron.build/docs/nsis/).
 

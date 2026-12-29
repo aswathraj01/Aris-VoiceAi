@@ -12,7 +12,7 @@
 
 ```text
 Windows desktop shell
-  ├─ Status overlay (idle / listening / thinking / working / speaking / paused)
+  ├─ Borderless voice avatar (idle / armed / listening / thinking / working / speaking / interrupted / paused)
   ├─ Tray controls, startup preference, and clickable audio settings
   └─ Restricted preload bridge
        ↓ typed IPC

@@ -9,23 +9,20 @@
     <script defer src="./status.js"></script>
   </head>
   <body>
-    <main class="panel" aria-live="polite" aria-label="ARIS assistant status">
+    <main class="panel" aria-label="ARIS assistant status">
       <div class="core" aria-hidden="true">
-        <div class="orbit orbit-one"></div>
-        <div class="orbit orbit-two"></div>
-        <div class="core-light"></div>
+        <div class="visor"><span class="eye"></span><span class="eye"></span></div>
       </div>
       <div class="copy">
         <div class="brand">ARIS <span class="version">LOCAL</span></div>
-        <div id="status" class="status">Starting…</div>
-        <div id="detail" class="detail">Preparing voice service</div>
-        <div id="message" class="message"></div>
+        <div id="status" role="status" class="status">Starting…</div>
+        <div id="detail" aria-live="polite" class="detail">Preparing voice service</div>
+        <div id="message" aria-live="polite" class="message"></div>
         <div class="controls">
           <button id="mic" disabled>Enable microphone</button>
           <button id="cancel" disabled>Cancel turn</button>
         </div>
       </div>
-      <div id="pulse" class="pulse" aria-hidden="true"></div>
     </main>
   </body>
 </html>
