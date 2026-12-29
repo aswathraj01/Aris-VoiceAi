@@ -41,6 +41,8 @@ The equivalent executable switch is `ARIS.exe --offline`. This mode disables bro
 5. Say **stop** or **cancel** while listening to return to wake mode, or **turn microphone off** to disarm. During playback use the keyboard or menu because capture pauses.
 6. **Cancel turn** or **Ctrl+Alt+Shift+X** interrupts the turn and returns to wake mode. **Turn microphone off** closes the worker and stops listening. **Ctrl+Alt+Shift+A** toggles the overlay. Hiding the avatar leaves the microphone setting unchanged. Open the menu for **Audio settings** or **Quit ARIS**.
 
+**Offline timer** — Say **set a timer for five minutes**, **timer status** or **cancel timer**. Use one duration in seconds, minutes or hours, up to 24 hours. One timer runs in memory. A second start cannot replace it. Use **Cancel timer** in the avatar menu at any time. Ending a conversation leaves the timer running. Turning the microphone off or quitting clears it. Completion uses local speech and waits if ARIS is busy. Keep the computer awake and ARIS running for timely alerts.
+
 The unrestricted recognizer must independently confirm the wake phrase. A bare name can wake ARIS on its own. For a combined wake and command, start with “Hey Iris” so a sentence such as “Iris is a flower” cannot dispatch a command. The English Windows voice rendered “Hey ARIS” like “Harris” in testing. That ambiguous match stays blocked. Spelled initials require a greeting and a complete independent spelling. They wake ARIS without dispatching a command. Performance varies by accent and microphone.
 
 ## What stays local

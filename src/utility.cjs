@@ -10,7 +10,7 @@ function operand(word) {
 function utility(text, now = new Date()) {
   const q = text.toLowerCase().trim().replace(/[?!.]+$/, '').replace(/\s+/g, ' ');
   if (/^(help|what can you do|offline help)$/.test(q)) {
-    return 'Ask what time it is, say what is the date, or try calculate six times seven. Say stop to return to wake mode, or turn microphone off to stop listening.';
+    return 'Ask what time it is, say what is the date, or try calculate six times seven. Try set a timer for five minutes, timer status, or cancel timer. Say stop to return to wake mode, or turn microphone off to stop listening.';
   }
   if (/^(what time is it|tell me the time|what is the time)$/.test(q)) {
     return now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });

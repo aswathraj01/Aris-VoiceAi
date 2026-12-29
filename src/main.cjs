@@ -29,6 +29,16 @@ let wakeWordEnabled = false;
 const { utility, control } = require('./utility.cjs');
 const Conversation = require('./conversation.cjs');
 const memory = new Conversation();
+const { createTimer } = require('./timer.cjs');
+const timer = createTimer(text => {
+  if (quitting || !wakeWordEnabled || !voiceReady || currentRequest ||
+      !['armed', 'listening'].includes(status)) return false;
+  if (!sendWorker('speak', { text })) return false;
+  setMessage(text);
+  setStatus('speaking');
+  setDetail('Timer finished.');
+  return true;
+});
 let conversationActive = false;
 function endConversation() {
   conversationActive = false;
@@ -169,6 +179,7 @@ function setMessage(value) {
 function setStatus(nextStatus) {
   const allowed = new Set(['idle', 'armed', 'listening', 'thinking', 'working', 'speaking', 'paused', 'interrupted']);
   if (!allowed.has(nextStatus)) return;
+  if (!wakeWordEnabled) timer.cancel();
   status = nextStatus;
   publish('aris:mic', wakeWordEnabled);
   publish('aris:status', status);
@@ -218,6 +229,7 @@ function handleWorkerMessage(event) {
     const sampleRate = Number(event.sampleRate);
     const rateLabel = Number.isFinite(sampleRate) && sampleRate > 0 ? ' at ' + Math.round(sampleRate / 1000) + ' kHz' : '';
     setDetail('Microphone on' + rateLabel + '. Say “Hey A.R.I.S.” or “Hey Iris” to wake me.');
+    timer.flush();
     return;
   }
   if (event.type === 'conversation_started') {
@@ -253,6 +265,7 @@ function handleWorkerMessage(event) {
     setMessage('');
     setDetail(conversationActive ? 'Conversation mode. Speak your next request.' : 'Wake word heard. Listening for your request…');
     setStatus('listening');
+    timer.flush();
     return;
   }
   if (event.type === 'transcript') {
@@ -467,7 +480,7 @@ async function answerLocally(userText) {
   const command = control(userText);
   if (command === 'cancel') return cancelCurrentTurn();
   if (command === 'off') return toggleWakeWord();
-  const answer = utility(userText);
+  const answer = timer.command(userText) ?? utility(userText);
   if (answer) {
     setMessage(answer);
     setDetail('Speaking.');
@@ -617,6 +630,8 @@ function assistantMenu() {
     { type: 'separator' },
     { id: 'mic', label: wakeWordEnabled ? 'Turn microphone off' : 'Enable microphone', click: toggleWakeWord },
     { id: 'cancel', label: 'Cancel turn', enabled: wakeWordEnabled, click: cancelCurrentTurn },
+    { id: 'cancel-timer', label: 'Cancel timer', enabled: timer.running(),
+      click: () => { timer.cancel(); updateTrayMenu(); } },
     { id: 'memory', type: 'checkbox', checked: memory.enabled,
       label: 'Remember last 3 exchanges until conversation ends',
       click: () => { memory.toggle(); updateTrayMenu(); } },
@@ -751,6 +766,7 @@ function registerShortcuts() {
 app.setAppUserModelId(APP_ID);
 app.on('before-quit', () => {
   quitting = true;
+  timer.cancel();
   clearTimeout(restartTimer);
   if (currentRequest) currentRequest.abort();
   if (voiceWorker && voiceWorker.stdin.writable) {
