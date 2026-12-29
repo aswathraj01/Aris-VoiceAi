@@ -61,6 +61,6 @@ npm run test:ui
 
 The UI test launches Electron in offline mode with a disposable profile, synthetic audio and a private loopback Ollama server. It checks real recognition, inference, non-silent speech synthesis, error recovery, timeout, cancellation and microphone controls. It checks the main process fetch destinations and fails on any overlay HTTP request during the turn. It never opens a physical audio device. Add `-- --capture` to refresh the screenshot.
 
-**Candidate status** · See the [acceptance checklist](docs/ACCEPTANCE.md) for evidence and remaining checks. The Windows build is unsigned. No distribution license has been selected.
+**Candidate status** · See the [acceptance checklist](docs/ACCEPTANCE.md) for evidence and remaining checks. Run `npm run candidate:win` with NSIS 3 installed to compile and verify an unsigned per-user installer. See the [Windows build guide](docs/WINDOWS_BUILD.md) for signing and validation. No distribution license has been selected.
 
 [Developer guide](docs/DEVELOPMENT.md) · [Architecture](docs/ARCHITECTURE.md) · [Security](docs/SECURITY.md) · [Project plan](docs/PROJECT_PLAN.md)

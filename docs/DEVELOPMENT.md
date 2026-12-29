@@ -41,6 +41,8 @@ The app is designed to stay in the notification area when its window is closed. 
 
 ## Build a Windows installer
 
+Use [Windows candidate and release checks](WINDOWS_BUILD.md) for the single-pass candidate build, verification steps, Windows signing requirements and the distinction between the review artifact and release workflow.
+
 Install dependencies with `npm ci`, then run `npm run pack:win` for an unpacked smoke build or `npm run dist:win` for the per-user NSIS installer in `dist/`. The candidate is unsigned. Windows Application Control can block packaging or launch. Use a trusted signing pipeline for distribution. The app does not install Python or Ollama. After installation, use the tray menu’s “Set up offline voice” action to install the pinned local Python packages and download the Vosk model. This step downloads the model once from the official Vosk host.
 
 The installer uses electron-builder’s NSIS target in assisted per-user mode, with a selectable install directory and no elevation request by default. See the [NSIS configuration reference](https://www.electron.build/docs/nsis/).
