@@ -191,8 +191,8 @@ def begin_wake_monitoring():
     close_input_stream()
     clear_audio_queue()
     wake_audio_buffer = []
-    recognizer = make_recognizer(wake=True)
     open_input_stream()
+    recognizer = make_recognizer(wake=True)
     mode = "wake"
     send("armed", sampleRate=active_sample_rate)
 
@@ -201,11 +201,11 @@ def begin_command_capture(conversation=False):
     global recognizer, mode, command_started_at, last_voice_activity_at
     close_input_stream()
     clear_audio_queue()
+    open_input_stream()
     recognizer = make_recognizer()
     command_started_at = time.monotonic()
     mode = "conversation" if conversation else "command"
     last_voice_activity_at = time.monotonic()
-    open_input_stream()
     send("listening")
 
 
@@ -216,7 +216,7 @@ def start_conversation():
 
 
 def end_conversation():
-    global conversation_active, recognizer, mode, wake_audio_buffer
+    global conversation_active, recognizer, mode, wake_audio_buffer, armed
     close_input_stream()
     clear_audio_queue()
     recognizer = None
@@ -249,25 +249,23 @@ def acknowledge_and_listen():
 
 
 def wake_tail(text):
-    words = [word for word in str(text or "").lower().split() if word != "[unk]"]
-    names = {"aris", "eris", "aries", "iris", "irish"}
+    words = str(text or "").lower().split()
+    names = {"aris", "aries", "iris", "irish"}
     if len(words) >= 2 and words[0] == "hey" and words[1] in names:
         return " ".join(words[2:])
     if words and words[0] in names:
         return " ".join(words[1:])
-    if len(words) >= 2 and words[0] == "here" and words[1] == "is":
-        return " ".join(words[2:])
-    if len(words) >= 2 and words[0] == "here's" and words[1] in names:
-        return " ".join(words[2:])
     return None
 
 
 def transcribe_audio(audio_blocks):
     command_recognizer = make_recognizer()
+    segments = []
     for block in audio_blocks:
-        command_recognizer.AcceptWaveform(block)
-    result = json.loads(command_recognizer.FinalResult())
-    return result.get("text", "").strip()
+        if command_recognizer.AcceptWaveform(block):
+            segments.append(json.loads(command_recognizer.Result()).get("text", ""))
+    segments.append(json.loads(command_recognizer.FinalResult()).get("text", ""))
+    return " ".join(segment for segment in segments if segment).strip()
 
 
 def finish_command(text):
@@ -281,6 +279,15 @@ def finish_command(text):
 
 def process_audio():
     global recognizer, wake_audio_buffer, mode, armed, last_voice_activity_at
+    # Audio callbacks also deliver silent frames. Enforce timeouts even when
+    # the input queue never empties.
+    now = time.monotonic()
+    if mode == "conversation" and now - last_voice_activity_at >= conversation_timeout_seconds:
+        end_conversation()
+        return
+    if mode == "command" and now - command_started_at >= COMMAND_TIMEOUT:
+        finish_command("")
+        return
     try:
         audio = AUDIO_QUEUE.get_nowait()
     except queue.Empty:
@@ -291,7 +298,7 @@ def process_audio():
         return
 
     try:
-        if mode == "conversation" and np.sqrt(np.mean(np.frombuffer(audio, dtype=np.int16).astype(np.float32) ** 2)) >= 650:
+        if mode == "conversation" and audio and np.sqrt(np.mean(np.frombuffer(audio, dtype=np.int16).astype(np.float32) ** 2)) >= 650:
             last_voice_activity_at = time.monotonic()
         if mode == "wake":
             wake_audio_buffer.append(audio)
@@ -309,8 +316,8 @@ def process_audio():
             full_text = transcribe_audio(wake_audio_buffer)
             full_tail = wake_tail(full_text)
             wake_audio_buffer = []
-            start_conversation()
             if full_tail:
+                start_conversation()
                 finish_command(full_tail)
             else:
                 acknowledge_and_listen()
@@ -365,8 +372,8 @@ def speak_text(text):
 
 def main():
     global model, armed, mode, selected_input_device_id, selected_output_device_id, conversation_timeout_seconds, conversation_active
-    model_path = Path(sys.argv[1]).expanduser() if len(sys.argv) > 1 else Path("")
-    if not model_path.is_dir():
+    model_path = Path(sys.argv[1]).expanduser() if len(sys.argv) > 1 else None
+    if model_path is None or not (model_path / "am").is_dir():
         send("error", message="Offline speech model is missing at " + str(model_path) + ". Run the voice setup instructions.")
         return 2
 

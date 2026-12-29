@@ -243,7 +243,7 @@ function handleWorkerMessage(event) {
     return;
   }
   if (event.type === 'transcript') {
-    if (quitting) return;
+    if (quitting || !wakeWordEnabled) return;
     const text = typeof event.text === 'string' ? event.text.trim() : '';
     if (!text) {
       if (wakeWordEnabled) {
@@ -281,7 +281,7 @@ function createVoiceWorker() {
   if (voiceWorker && !voiceWorker.killed) return;
   const workerScript = app.isPackaged
     ? path.join(process.resourcesPath, 'voice', 'worker.py')
-    : path.join(__dirname, 'voice', 'worker.py');
+    : path.join(__dirname, '..', 'voice', 'worker.py');
   const venvPython = localDataPath('venv', 'Scripts', 'python.exe');
   const python = process.env.ARIS_PYTHON || (fs.existsSync(venvPython) ? venvPython : 'python');
   const modelPath = process.env.ARIS_VOSK_MODEL_DIR || localDataPath('models', 'vosk-model-small-en-in-0.4');
@@ -352,7 +352,10 @@ function createVoiceWorker() {
 
 function toggleWakeWord() {
   wakeWordEnabled = !wakeWordEnabled;
-  if (!wakeWordEnabled) { conversationActive = false; lastYouTubeSearchQuery = ''; }
+  if (!wakeWordEnabled) {
+    conversationActive = false; lastYouTubeSearchQuery = '';
+    currentRequest?.abort(); currentRequest = null;
+  }
   clearTimeout(restartTimer);
   restartTimer = undefined;
   restartAttempts = 0;
@@ -363,7 +366,8 @@ function toggleWakeWord() {
     createVoiceWorker();
     if (voiceReady) sendWorker('arm_wake');
   } else {
-    sendWorker('disarm');
+    // Stop playback and release the microphone immediately, even during TTS.
+    stopWorker();
     setStatus('idle');
     setDetail(DEFAULT_DETAIL);
   }
@@ -729,7 +733,7 @@ app.on('will-quit', () => {
 });
 
 function audioWorkerPaths() {
-  const workerScript = app.isPackaged ? path.join(process.resourcesPath, 'voice', 'worker.py') : path.join(__dirname, 'voice', 'worker.py');
+  const workerScript = app.isPackaged ? path.join(process.resourcesPath, 'voice', 'worker.py') : path.join(__dirname, '..', 'voice', 'worker.py');
   const venvPython = localDataPath('venv', 'Scripts', 'python.exe');
   return {
     workerScript,
