@@ -42,7 +42,7 @@ async function run() {
     fs.writeFileSync(worker, original.replace('import sounddevice as sd', 'import fixture_audio as sd'));
     assert(!fs.readFileSync(worker, 'utf8').includes('sounddevice'));
     assert(fs.existsSync(python) && fs.existsSync(path.join(model, 'am')), 'Run voice setup first');
-    for (const [name, text] of [['wake', 'Hey A.R.I.S.'], ['question', 'What is the capital of France?'], ['math', 'What is two plus two?']]) {
+    for (const [name, text] of [['wake', 'Hey A.R.I.S.'], ['question', 'What is the capital of France?'], ['math', 'What is two plus two?'], ['follow', 'Repeat your last answer.']]) {
       execFileSync('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File',
         path.join(voice, 'synthesize.ps1'), path.join(dir, name + '.wav'), text], { windowsHide: true });
     }
@@ -75,10 +75,12 @@ async function run() {
     await app.evaluate((_, expectedHost) => {
       const realFetch = globalThis.fetch;
       globalThis.testDestinations = [];
+      globalThis.turns = [];
       globalThis.fetch = (input, options) => {
         const url = new URL(input.url || input);
         globalThis.testDestinations.push(url.href);
         if (url.protocol !== 'http:' || url.host !== expectedHost) throw new Error('External request');
+        if (url.pathname === '/api/chat') globalThis.turns.push(JSON.parse(options.body).messages);
         return realFetch(input, options);
       };
     }, host);
@@ -148,6 +150,10 @@ async function run() {
     await checkAvatar('paused');
     assert.match(await page.locator('#detail').innerText(), /Microphone could not start/);
     await avatar.click({ button: 'right' });
+    assert.equal(await app.evaluate(() => globalThis.testMenu.getMenuItemById('memory').checked), false);
+    await menuAction('memory');
+    await avatar.click();
+    assert.equal(await app.evaluate(() => globalThis.testMenu.getMenuItemById('memory').checked), true);
     await menuAction('mic');
     await checkAvatar('armed');
     await page.waitForFunction(() => Number(document.getElementById('mouth').getAttribute('height')) > 1);
@@ -183,6 +189,16 @@ async function run() {
     await page.waitForFunction(() => window.historyForTest.includes('The answer is 4.'));
     await waitState('listening');
     assert.equal(fs.readFileSync(path.join(dir, 'speech.txt'), 'utf8').trim().split('\n').length, 3);
+    await page.waitForFunction(() => window.historyForTest.filter(x => x === 'listening').length >= 4,
+      null, { timeout: 130000 });
+    const turns = await app.evaluate(() => globalThis.turns);
+    assert.deepEqual(turns.map(t => t.length), [2, 4]);
+    assert.deepEqual(turns[1][1], turns[0][1]);
+    assert.equal(turns[1][2].role, 'assistant');
+    assert.match(turns[1][2].content, /Paris/i);
+    console.log('Verified follow-up context, excluding arithmetic');
+    await avatar.click();
+    await menuAction('clear-memory');
     // Allow one real silence timeout, then interrupt an acknowledgment
     // held by the fake playback sink. The new worker must only await wake.
     await waitState('armed');
@@ -207,7 +223,8 @@ async function run() {
     await waitState('idle');
     assert.match(await avatar.getAttribute('aria-label'), /microphone off/);
     const destinations = await app.evaluate(() => globalThis.testDestinations);
-    assert.deepEqual(destinations, ['http://' + host + '/api/tags', 'http://' + host + '/api/chat']);
+    const pair = ['http://' + host + '/api/tags', 'http://' + host + '/api/chat'];
+    assert.deepEqual(destinations, [...pair, ...pair]);
     assert.deepEqual(rendererRequests, []);
     console.log('Only local model inventory and chat fetched', destinations);
     console.log('PASS: startup, consent, wake, recognition, local inference, speech, follow-up, cancel, off');

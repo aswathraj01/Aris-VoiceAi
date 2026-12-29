@@ -48,7 +48,7 @@ The unrestricted recognizer must independently confirm the wake phrase. The Engl
 | Capability | Behavior |
 | --- | --- |
 | Speech | Vosk processes input locally. Windows System.Speech renders a temporary WAV for playback. |
-| Answers | The current transcript, user rules and saved preferences go to the local model. No conversation history is saved by ARIS. |
+| Answers | The current transcript, user rules and saved preferences go to the local model. Conversation memory is off at launch. In the avatar menu, choose **Remember last 3 exchanges until conversation ends** for follow-ups. Only model turns are retained in RAM (1,000 characters per message). **Clear conversation memory** drops them immediately and interrupts a pending reply. Cancel, silence timeout, disabling memory or turning off the mic also clears them. The opt-in lasts until disabled or app exit. |
 | Tools | Filename search is limited to approved folders. Explicit preferences and an action log are stored locally. Model text cannot run arbitrary commands. |
 | Browser | Standard `npm start` also supports Chrome, Gmail and YouTube commands. These may use the internet. |
 | Controls | Device switching by voice and startup at login are opt-in. Use the tray to review preferences, logs and audio routes. |
