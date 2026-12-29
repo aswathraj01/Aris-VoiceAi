@@ -8,6 +8,8 @@ function subscribe(channel, callback) {
 }
 
 contextBridge.exposeInMainWorld('aris', Object.freeze({
+  mic: action => ipcRenderer.invoke('aris:mic', action),
+  onMic: callback => subscribe('aris:mic', callback),
   getStatus: () => ipcRenderer.invoke('aris:get-status'),
   getDetail: () => ipcRenderer.invoke('aris:get-detail'),
   onStatus: (callback) => subscribe('aris:status', callback),

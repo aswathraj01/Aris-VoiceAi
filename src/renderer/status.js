@@ -35,3 +35,16 @@ window.aris.getDetail().then(renderDetail).catch(() => {});
 window.aris.onStatus(renderStatus);
 window.aris.onDetail(renderDetail);
 window.aris.onMessage(renderMessage);
+
+const mic = document.getElementById('mic');
+const cancel = document.getElementById('cancel');
+function renderMic(enabled) {
+  mic.disabled = false;
+  mic.textContent = enabled ? 'Turn mic off' : 'Enable microphone';
+  mic.setAttribute('aria-pressed', String(enabled));
+  cancel.disabled = !enabled;
+}
+window.aris.onMic(renderMic);
+window.aris.mic('state').then(renderMic);
+mic.onclick = () => window.aris.mic(mic.getAttribute('aria-pressed') === 'true' ? 'off' : 'on').then(renderMic);
+cancel.onclick = () => window.aris.mic('cancel').then(renderMic);

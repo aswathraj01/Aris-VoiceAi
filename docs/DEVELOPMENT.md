@@ -15,7 +15,7 @@
 npm start -- --offline
 ```
 
-For live diagnostics, run `npm run debug`. This opens ARIS with a Debug Console window and prints app/worker logs to the launching terminal. For an installed build, start `ARIS.exe --aris-debug`. To begin a debug session with the microphone enabled, use `ARIS.exe --aris-debug --aris-debug-listen`; this is session-only, and the tray toggle turns it back off. the same console opens. Debug launches do not modify the Windows startup setting. Logs are also written to `%LOCALAPPDATA%\ARIS\logs\aris.log`. Diagnostic logs omit recognized speech and assistant replies. If the worker crashes while wake mode is enabled, ARIS retries up to three times; open the Debug Console for the exit code and Python/PortAudio error.
+For live diagnostics, run `npm run debug`. This opens ARIS with a Debug Console window and prints app/worker logs to the launching terminal. For an installed build, start `ARIS.exe --aris-debug`. Every launch starts with the microphone off. Debug launches do not modify the Windows startup setting. Logs are also written to `%LOCALAPPDATA%\ARIS\logs\aris.log`. Diagnostic logs omit recognized speech and assistant replies. If the worker crashes while wake mode is enabled, ARIS retries up to three times; open the Debug Console for the exit code and Python/PortAudio error.
 
 ### One-time offline voice setup
 
@@ -33,15 +33,15 @@ ARIS recognizes `open Chrome`, `open Gmail`, `search YouTube for <words>`, `open
 
 Say “remember that …” to save a preference and “list preferences” to review them by voice. Use the tray menu’s “Open saved preferences” item to edit or delete entries in `preferences.json`. Preferences are loaded into local model context as untrusted personalization, and should never include secrets.
 
-Run `npm run test:tools` for local action and preference tests.
+Run `npm run test:tools` for local action and preference tests. After setup, `npm run test:ui` starts a disposable copy with a synthetic device and isolated loopback Ollama. It requires a downloaded supported local model and an English Windows voice. Add `-- --packaged` after a successful unpacked build on an authorized test host. The test checks recovery, opt-in, actual speech synthesis, wake, math response, silence timeout, interrupt and off. It does not verify a physical audio path.
 
 Speech output uses a short-lived Windows PowerShell process with System.Speech for each utterance. The WAV is synthesized before the audio device is opened for playback, and errors are recorded in the debug log. The output route is applied during playback.
 
-The app is designed to stay in the notification area when its window is closed. Use the tray menu to show the overlay or exit. The overlay itself is mouse-transparent. The installed build registers for user login by default. Toggle “Start ARIS with Windows” from the tray menu. Startup registration is per-user; development runs do not register themselves.
+The app is designed to stay in the notification area when its window is closed. Use the tray menu to show the overlay or exit. The overlay provides Enable microphone, Turn mic off and Cancel turn controls. Startup at login is opt-in. Toggle “Start ARIS with Windows” from the tray menu. Startup registration is per-user; development runs do not register themselves.
 
 ## Build a Windows installer
 
-Install dependencies with `npm install`, then run `npm run pack:win` for an unpacked smoke build or `npm run dist:win` for the per-user NSIS installer in `dist/`. The installer is unsigned in this MVP, so Windows may show an unknown-publisher notice. The app does not install Python or Ollama. After installation, use the tray menu’s “Set up offline voice” action to install the pinned local Python packages and download the Vosk model. This step downloads the model once from the official Vosk host.
+Install dependencies with `npm install`, then run `npm run pack:win` for an unpacked smoke build or `npm run dist:win` for the per-user NSIS installer in `dist/`. The candidate is unsigned. Windows Application Control can block packaging or launch. Use a trusted signing pipeline for distribution. The app does not install Python or Ollama. After installation, use the tray menu’s “Set up offline voice” action to install the pinned local Python packages and download the Vosk model. This step downloads the model once from the official Vosk host.
 
 The installer uses electron-builder’s NSIS target in assisted per-user mode, with a selectable install directory and no elevation request by default. See the [NSIS configuration reference](https://www.electron.build/docs/nsis/).
 

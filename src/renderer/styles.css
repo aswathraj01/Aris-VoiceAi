@@ -104,3 +104,11 @@ html, body {
 .message { margin-top: 2px; max-width: 205px; overflow: hidden; color: #77d9e9; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
 .message[hidden] { display: none; }
 .detail { overflow: hidden; text-overflow: ellipsis; }
+
+.controls { display: flex; gap: 8px; margin-top: 8px; pointer-events: auto; }
+.controls button { border: 1px solid #467585; border-radius: 16px; padding: 5px 12px; color: #def8ff; background: #143242; font: 600 12px 'Segoe UI'; cursor: pointer; }
+.controls button:hover, .controls button:focus-visible { border-color: #75e7fb; background: #24516a; }
+.controls button[aria-pressed=true] { color: #ffccc5; border-color: #e79484; }
+.controls button:disabled { opacity: .45; cursor: default; }
+.detail { font-size: 12px; white-space: normal; line-height: 15px; }
+.message { font-size: 12px; max-width: 310px; }

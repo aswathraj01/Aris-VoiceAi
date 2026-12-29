@@ -38,7 +38,7 @@ let status = 'idle';
 let detail = DEFAULT_DETAIL;
 let message = '';
 let showOverlay = true;
-let startWithWindows = true;
+let startWithWindows = false;
 let audioInputDeviceId = DEFAULT_AUDIO_SETTINGS.inputDeviceId;
 let audioOutputDeviceId = DEFAULT_AUDIO_SETTINGS.outputDeviceId;
 let allowVoiceDeviceSwitching = DEFAULT_AUDIO_SETTINGS.allowVoiceDeviceSwitching;
@@ -117,12 +117,12 @@ function loadSettings() {
   try {
     const parsed = JSON.parse(fs.readFileSync(settingsPath(), 'utf8'));
     return {
-      startWithWindows: parsed.startWithWindows !== false,
+      startWithWindows: parsed.startWithWindows === true,
       conversationTimeoutSeconds: CONVERSATION_TIMEOUT_OPTIONS.has(Number(parsed.conversationTimeoutSeconds)) ? Number(parsed.conversationTimeoutSeconds) : DEFAULT_CONVERSATION_TIMEOUT_SECONDS,
       ...audioSettingsFromFile(settingsPath())
     };
   } catch {
-    return { startWithWindows: true, conversationTimeoutSeconds: DEFAULT_CONVERSATION_TIMEOUT_SECONDS, ...DEFAULT_AUDIO_SETTINGS };
+    return { startWithWindows: false, conversationTimeoutSeconds: DEFAULT_CONVERSATION_TIMEOUT_SECONDS, ...DEFAULT_AUDIO_SETTINGS };
   }
 }
 
@@ -133,10 +133,7 @@ function saveSettings() {
 
 function applyStartupSetting() {
   if (process.platform !== 'win32' || DEBUG_MODE || process.argv.includes('--no-startup-registration')) return;
-  if (!app.isPackaged) {
-    app.setLoginItemSettings({ openAtLogin: false, path: process.execPath });
-    return;
-  }
+  if (!app.isPackaged) return;
   app.setLoginItemSettings({ openAtLogin: startWithWindows, openAsHidden: true });
 }
 
@@ -166,6 +163,7 @@ function setStatus(nextStatus) {
   const allowed = new Set(['idle', 'armed', 'listening', 'thinking', 'working', 'speaking', 'paused']);
   if (!allowed.has(nextStatus)) return;
   status = nextStatus;
+  publish('aris:mic', wakeWordEnabled);
   publish('aris:status', status);
   updateTrayMenu();
 }
@@ -250,7 +248,7 @@ function handleWorkerMessage(event) {
     if (!text) {
       if (wakeWordEnabled) {
         setStatus('armed');
-        setDetail('I did not catch that. Say “ARIS” to try again.');
+        setDetail('I did not catch that. Say “Iris” to try again.');
         resumeVoiceListening();
       } else {
         setStatus('idle');
@@ -270,7 +268,9 @@ function handleWorkerMessage(event) {
     return;
   }
   if (event.type === 'error') {
-    sendWorker('disarm');
+    stopWorker();
+    currentRequest?.abort();
+    currentRequest = null;
     wakeWordEnabled = false;
     conversationActive = false;
     setStatus('paused');
@@ -299,6 +299,9 @@ function createVoiceWorker() {
     stdio: ['pipe', 'pipe', 'pipe']
   });
   const child = voiceWorker;
+  child.stdin.on('error', error => {
+    if (voiceWorker === child) logEvent('warn', 'voice-worker', 'Worker input closed', { code: error.code });
+  });
   const lines = readline.createInterface({ input: child.stdout });
   lines.on('line', (line) => {
     if (voiceWorker !== child) return;
@@ -329,6 +332,9 @@ function createVoiceWorker() {
     voiceWorker = null;
     voiceReady = false;
     if (quitting) return;
+    currentRequest?.abort();
+    currentRequest = null;
+    conversationActive = false;
     if (wakeWordEnabled) {
       if (uptimeMs > 60000) restartAttempts = 0;
       if (restartAttempts >= MAX_RESTART_ATTEMPTS) {
@@ -389,14 +395,11 @@ function cancelCurrentTurn() {
     currentRequest.abort();
     currentRequest = null;
   }
-  if (status === 'listening') {
-    sendWorker('cancel_command');
-  } else if (status === 'speaking' && voiceWorker) {
-    stopWorker();
-    if (wakeWordEnabled) createVoiceWorker();
-  } else if (wakeWordEnabled && voiceWorker) {
-    resumeVoiceListening();
-  }
+  // Drop queued transcripts and interrupt playback before rearming.
+  conversationActive = false;
+  lastYouTubeSearchQuery = '';
+  stopWorker();
+  if (wakeWordEnabled) createVoiceWorker();
   setMessage('');
   if (wakeWordEnabled) {
     setStatus('thinking');
@@ -533,7 +536,7 @@ async function answerLocally(userText) {
     if (error?.name === 'AbortError' || error?.name === 'TimeoutError') {
       if (wakeWordEnabled) resumeVoiceListening();
       setStatus(wakeWordEnabled ? 'armed' : 'idle');
-      setDetail(wakeWordEnabled ? 'I could not finish that. Say “ARIS” to try again.' : DEFAULT_DETAIL);
+      setDetail(wakeWordEnabled ? 'I could not finish that. Say “Iris” to try again.' : DEFAULT_DETAIL);
     } else if (/non-local model endpoint/.test(String(error?.message))) {
       setStatus('paused');
       setDetail('ARIS only accepts a local Ollama endpoint.');
@@ -547,9 +550,9 @@ async function answerLocally(userText) {
       setDetail('I could not complete that local action. Check the Chrome installation or approved folder paths.');
       if (wakeWordEnabled) resumeVoiceListening();
     } else {
-      setStatus('idle');
+      setStatus('speaking');
       const reason = /Local model is not installed|downloaded local model/.test(String(error?.message)) ? error.message : 'Local Ollama is unavailable. Start Ollama and try again.';
-      setDetail(reason + (wakeWordEnabled ? ' Say “ARIS” to try again.' : ' ' + DEFAULT_DETAIL));
+      setDetail(reason + (wakeWordEnabled ? ' Say “Iris” to try again.' : ' ' + DEFAULT_DETAIL));
       if (wakeWordEnabled && !sendWorker('speak', { text: reason })) resumeVoiceListening();
     }
   }
@@ -607,10 +610,13 @@ function launchVoiceSetup() {
     setDetail('Voice setup script was not found.');
     return;
   }
+  setDetail('Installing voice dependencies and verifying the speech model...');
   spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptPath], {
     windowsHide: false,
     stdio: 'ignore'
-  }).on('error', () => setDetail('Could not open the voice setup window.'));
+  }).on('error', () => setDetail('Could not open the voice setup window.'))
+    .on('exit', code => setDetail(code === 0 ? 'Voice setup complete. Enable the microphone when ready.'
+      : 'Voice setup failed. Check Python and internet access, then retry setup.'));
 }
 
 function showDebugConsole() {
@@ -642,8 +648,8 @@ function createTray() {
 
 function createOverlay() {
   overlay = new BrowserWindow({
-    width: 300,
-    height: 92,
+    width: 440,
+    height: 152,
     show: false,
     frame: false,
     transparent: true,
@@ -664,7 +670,7 @@ function createOverlay() {
   });
 
   overlay.setAlwaysOnTop(true, 'floating');
-  overlay.setIgnoreMouseEvents(true, { forward: true });
+
   overlay.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   overlay.once('ready-to-show', () => {
     if (showOverlay) {
@@ -690,8 +696,7 @@ function registerShortcuts() {
   globalShortcut.register(OVERLAY_HOTKEY, showOrHideOverlay);
   const cancelRegistered = globalShortcut.register(CANCEL_HOTKEY, cancelCurrentTurn);
   if (!cancelRegistered) {
-    setStatus('paused');
-    setDetail('Cancel shortcut is in use by another app.');
+    setDetail('Cancel shortcut in use. Use Cancel turn on this panel.');
   }
 }
 
@@ -719,7 +724,7 @@ app.whenReady().then(() => {
   createTray();
   registerShortcuts();
   if (DEBUG_MODE) showDebugConsole();
-  if (DEBUG_MODE && process.argv.includes('--aris-debug-listen')) toggleWakeWord();
+
 
   app.on('second-instance', () => {
     if (overlay && !overlay.isDestroyed()) {
@@ -855,6 +860,14 @@ ipcMain.handle('aris:audio:open-mic-privacy', (event) => {
 ipcMain.handle('aris:debug:get-log', (event) => {
   if (!debugWindow || debugWindow.isDestroyed() || event.sender !== debugWindow.webContents) throw new Error('Debug logs are available only in the debug console.');
   return debugEntries.slice(-400);
+});
+ipcMain.handle('aris:mic', (event, action) => {
+  if (!overlay || event.sender !== overlay.webContents || event.senderFrame !== overlay.webContents.mainFrame) {
+    throw new Error('Microphone controls require the status window.');
+  }
+  if (action === 'cancel') cancelCurrentTurn();
+  if ((action === 'on' && !wakeWordEnabled) || (action === 'off' && wakeWordEnabled)) toggleWakeWord();
+  return wakeWordEnabled;
 });
 ipcMain.handle('aris:get-status', () => status);
 ipcMain.handle('aris:get-detail', () => detail);

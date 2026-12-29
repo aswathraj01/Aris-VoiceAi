@@ -1,0 +1,120 @@
+'use strict';
+// Run against a disposable copy of the application. Only the device boundary
+// is replaced. No input/output device is opened and no Windows settings change.
+const { _electron } = require('playwright-core');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const { spawn, execFileSync } = require('node:child_process');
+const { setTimeout: sleep } = require('node:timers/promises');
+const net = require('node:net');
+
+async function freePort() {
+  const socket = net.createServer();
+  await new Promise((resolve, reject) => socket.on('error', reject).listen(0, '127.0.0.1', resolve));
+  const { port } = socket.address();
+  await new Promise(resolve => socket.close(resolve));
+  return port;
+}
+
+async function run() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aris-ui-'));
+  const install = path.join(dir, 'candidate');
+  const local = process.env.LOCALAPPDATA;
+  const python = process.env.ARIS_PYTHON || path.join(local, 'ARIS', 'venv', 'Scripts', 'python.exe');
+  const model = process.env.ARIS_VOSK_MODEL_DIR || path.join(local, 'ARIS', 'models', 'vosk-model-small-en-us-0.15');
+  let server, app, page;
+  try {
+    const packaged = process.argv.includes('--packaged');
+    if (packaged) fs.cpSync(path.resolve('dist/win-unpacked'), install, { recursive: true });
+    else {
+      fs.mkdirSync(install);
+      for (const item of ['package.json', 'src', 'voice', 'USER_RULES.md']) {
+        fs.cpSync(path.resolve(item), path.join(install, item), { recursive: true });
+      }
+    }
+    const voice = path.join(install, packaged ? 'resources' : '.', 'voice');
+    const worker = path.join(voice, 'worker.py');
+    const original = fs.readFileSync(worker, 'utf8');
+    assert.equal(original.match(/import sounddevice as sd/g)?.length, 1);
+    fs.copyFileSync(path.join(__dirname, 'fixture_audio.py'), path.join(voice, 'fixture_audio.py'));
+    fs.writeFileSync(worker, original.replace('import sounddevice as sd', 'import fixture_audio as sd'));
+    assert(!fs.readFileSync(worker, 'utf8').includes('sounddevice'));
+    assert(fs.existsSync(python) && fs.existsSync(path.join(model, 'am')), 'Run voice setup first');
+    for (const [name, text] of [['wake', 'Hey Iris'], ['question', 'What is two plus two?']]) {
+      execFileSync('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File',
+        path.join(voice, 'synthesize.ps1'), path.join(dir, name + '.wav'), text], { windowsHide: true });
+    }
+    const host = '127.0.0.1:' + await freePort();
+    server = spawn('ollama', ['serve'], { windowsHide: true, stdio: 'ignore',
+      env: { ...process.env, OLLAMA_HOST: host, OLLAMA_NO_CLOUD: 'true', OLLAMA_KEEP_ALIVE: '0' } });
+    let failure;
+    server.on('error', error => { failure = error; });
+    for (let i = 0; i < 60; i++) {
+      await sleep(250);
+      if (failure) throw failure;
+      assert.equal(server.exitCode, null, 'Isolated Ollama failed');
+      if (await fetch('http://' + host + '/api/tags').then(r => r.ok).catch(() => false)) break;
+      assert(i < 59, 'Ollama startup timed out');
+    }
+    app = await _electron.launch({
+      executablePath: packaged ? path.join(install, 'ARIS.exe') : process.env.ARIS_ELECTRON || require('electron'),
+      args: [...(packaged ? [] : [install]), '--offline', '--no-startup-registration', '--user-data-dir=' + path.join(dir, 'profile')],
+      env: { ...process.env, LOCALAPPDATA: dir, ARIS_FIXTURE: dir, ARIS_PYTHON: python,
+        ARIS_VOSK_MODEL_DIR: model, ARIS_DEBUG: '0', ARIS_OLLAMA_URL: 'http://' + host + '/api/chat' }
+    });
+    page = await app.firstWindow();
+    const waitState = state => page.locator('[data-state="' + state + '"]').waitFor({ timeout: 25000 });
+    await waitState('idle');
+    assert.equal(await page.locator('#mic').getAttribute('aria-pressed'), 'false');
+    await page.evaluate(() => {
+      window.historyForTest = [];
+      for (const event of ['onStatus', 'onDetail', 'onMessage']) {
+        window.aris[event](value => window.historyForTest.push(value));
+      }
+    });
+    fs.writeFileSync(path.join(dir, 'fail-once'), '');
+    await page.locator('#mic').click();
+    await waitState('paused');
+    assert.match(await page.locator('#detail').innerText(), /Microphone could not start/);
+    await page.locator('#mic').click();
+    await waitState('armed');
+    await waitState('listening');
+    await page.waitForFunction(() => window.historyForTest.some(x => /thinking locally with/i.test(x)));
+    await page.waitForFunction(() => window.historyForTest.filter(x => x === 'listening').length > 1, null, { timeout: 130000 });
+    await waitState('listening');
+    const history = await page.evaluate(() => window.historyForTest);
+    console.log(history);
+    assert(history.some(x => /\b(4|four)\b/i.test(x)), 'Expected a correct spoken answer');
+    assert(history.some(x => /what is two plus two/i.test(x)));
+    assert(history.some(x => x.startsWith('Wake word heard. One moment')));
+    const samples = fs.readFileSync(path.join(dir, 'speech.txt'), 'utf8').trim().split(/\s+/).map(Number);
+    assert(samples.length === 2 && samples.every(n => n > 1000));
+    console.log('Non-silent SAPI sample counts', samples);
+    // Allow one real silence timeout, then interrupt an acknowledgment
+    // held by the fake playback sink. The new worker must only await wake.
+    await waitState('armed');
+    execFileSync('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File',
+      path.join(voice, 'synthesize.ps1'), path.join(dir, 'wake.wav'), 'Hey Iris'], { windowsHide: true });
+    fs.writeFileSync(path.join(dir, 'hold'), '');
+    await page.locator('#cancel').click();
+    await waitState('speaking');
+    for (let i = 0; i < 100 && !fs.existsSync(path.join(dir, 'playing')); i++) await sleep(100);
+    assert(fs.existsSync(path.join(dir, 'playing')));
+    await page.locator('#cancel').click();
+    await waitState('armed');
+    await page.locator('#mic').click();
+    await waitState('idle');
+    assert.equal(await page.locator('#mic').getAttribute('aria-pressed'), 'false');
+    console.log('PASS: startup, consent, wake, recognition, local inference, speech, follow-up, cancel, off');
+  } catch (error) {
+    if (page) console.error(await page.evaluate(() => [document.body.innerText, window.historyForTest]).catch(() => 'closed'));
+    throw error;
+  } finally {
+    if (app) await app.close().catch(() => {});
+    if (server && server.exitCode === null) server.kill();
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+}
+run().catch(error => { console.error(error); process.exitCode = 1; });
