@@ -32,13 +32,13 @@ class VoiceTests(unittest.TestCase):
         self.assertEqual(worker.wake_tail("iris"), "")
 
     def test_candidate_requires_exact_grammar(self):
-        for phrase in ("iris", "hey aris", "[unk] hey iris"):
+        for phrase in ("iris", "hey aris", "[unk] hey iris", "hey iris [unk]"):
             self.assertTrue(worker.wake_candidate(phrase), phrase)
         for phrase in ("[unk]", "[unk] [unk] iris", "hey irish", "iris [unk]", "hey iris open chrome"):
             self.assertFalse(worker.wake_candidate(phrase), phrase)
 
     def test_full_recognizer_rejects_homophones_and_unknown(self):
-        for phrase in ("irish coffee", "hey aries", "[unk] iris", "hey iris [unk] open chrome"):
+        for phrase in ("harris", "hey harris", "hey there", "irish coffee", "hey aries", "[unk] iris", "hey iris [unk] open chrome"):
             self.assertIsNone(worker.wake_tail(phrase), phrase)
 
     def test_wake_candidates_require_full_confirmation(self):

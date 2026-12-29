@@ -30,7 +30,7 @@ powershell -NoProfile -File scripts/setup_voice.ps1
 ollama pull qwen3:8b
 ```
 
-Enable **Microphone wake word** from the notification-area tray. Say “Hey ARIS” to begin; turn off the tray toggle to stop listening. Use **Audio Settings** to choose a microphone or speaker and enable optional voice switching. See the [developer guide](docs/DEVELOPMENT.md) for privacy controls and troubleshooting.
+Enable **Microphone wake word** from the notification-area tray. Say “Hey Iris” to begin; turn off the tray toggle to stop listening. Use **Audio Settings** to choose a microphone or speaker and enable optional voice switching. See the [developer guide](docs/DEVELOPMENT.md) for privacy controls and troubleshooting.
 
 ## 🧪 Development and tests
 
@@ -44,7 +44,7 @@ The first two commands check source syntax and run automated local action, prefe
 
 ## 📦 Project status
 
-See [the project plan](docs/PROJECT_PLAN.md), [architecture](docs/ARCHITECTURE.md), [security model](docs/SECURITY.md), and [developer guide](docs/DEVELOPMENT.md). The Windows status shell is in place, and Section 2 adds tray-controlled, offline wake-word listening with local speech output. The microphone is off at startup; enable “Microphone wake word” from the Windows notification-area tray menu to let ARIS listen locally for “ARIS” or “Hey ARIS.” A wake-only phrase gets a short “Mm-hmm” acknowledgment. `npm run debug` opens the diagnostic console. Section 3 adds deterministic Chrome/Gmail launch and filename-only search in owner-approved folders. Section 4 adds explicit local preference capture with a tray-accessible review/edit/delete file. Section 5 adds a per-user Windows installer, an opt-in tray action for offline voice setup, and a separate audio settings window to detect/select microphones and speakers and optionally switch ARIS audio routes by voice. See the [developer guide](docs/DEVELOPMENT.md) for one-time voice setup and hotkeys.
+See [the project plan](docs/PROJECT_PLAN.md), [architecture](docs/ARCHITECTURE.md), [security model](docs/SECURITY.md), and [developer guide](docs/DEVELOPMENT.md). The Windows status shell is in place, and Section 2 adds tray-controlled, offline wake-word listening with local speech output. The microphone is off at startup; enable “Microphone wake word” from the Windows notification-area tray menu to let ARIS listen locally for “Iris” or “Hey Iris.” A wake-only phrase gets a short “Mm-hmm” acknowledgment. `npm run debug` opens the diagnostic console. Section 3 adds deterministic Chrome/Gmail launch and filename-only search in owner-approved folders. Section 4 adds explicit local preference capture with a tray-accessible review/edit/delete file. Section 5 adds a per-user Windows installer, an opt-in tray action for offline voice setup, and a separate audio settings window to detect/select microphones and speakers and optionally switch ARIS audio routes by voice. See the [developer guide](docs/DEVELOPMENT.md) for one-time voice setup and hotkeys.
 
 ## 🔒 User rules
 
@@ -70,4 +70,4 @@ tests (wake parsing, sample rate changes, silence deadlines, transcript
 segments, independent wake confirmation and missing model). `npm run test:tools` includes local-model endpoint
 checks. These do not replace a real Windows microphone and speaker test.
 
-Wake recognition intentionally requires independent confirmation by the unrestricted recognizer. Similar-sounding words such as Irish or Aries are rejected; this can also miss a valid wake phrase. Use the two-stage wake/acknowledgment/command flow rather than relying on recognition of a single combined utterance.
+Wake recognition intentionally requires independent confirmation by the unrestricted recognizer. Similar-sounding words such as Irish or Aries are rejected; this can also miss a valid wake phrase. New setups use Vosk small US English 0.15. Run setup again to add it alongside an existing Indian English model, or use ARIS_VOSK_MODEL_DIR to select a model explicitly. The synthetic command "Hey Iris, open Chrome" passes at 22,050 and 48,000 Hz. The Windows voice pronounces "Hey ARIS" like "Harris", so that transcript stays blocked. Try "Hey Iris", wait for acknowledgment and then speak the command.

@@ -8,7 +8,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 model_path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(
     __import__("os").environ.get("LOCALAPPDATA", "")
-) / "ARIS" / "models" / "vosk-model-small-en-in-0.4"
+) / "ARIS" / "models" / "vosk-model-small-en-us-0.15"
 worker_path = root / "voice" / "worker.py"
 lines = queue.Queue()
 

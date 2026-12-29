@@ -286,7 +286,10 @@ function createVoiceWorker() {
     : path.join(__dirname, '..', 'voice', 'worker.py');
   const venvPython = localDataPath('venv', 'Scripts', 'python.exe');
   const python = process.env.ARIS_PYTHON || (fs.existsSync(venvPython) ? venvPython : 'python');
-  const modelPath = process.env.ARIS_VOSK_MODEL_DIR || localDataPath('models', 'vosk-model-small-en-in-0.4');
+  const preferred = localDataPath('models', 'vosk-model-small-en-us-0.15');
+  const legacy = localDataPath('models', 'vosk-model-small-en-in-0.4');
+  const modelPath = process.env.ARIS_VOSK_MODEL_DIR ||
+    (!fs.existsSync(path.join(preferred, 'am')) && fs.existsSync(path.join(legacy, 'am')) ? legacy : preferred);
   voiceStartedAt = Date.now();
   logEvent('info', 'voice-worker', 'Starting offline voice worker', { python, workerScript, modelPath, debug: DEBUG_MODE });
 

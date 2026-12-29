@@ -253,7 +253,10 @@ def wake_candidate(text):
     words = str(text or "").lower().split()
     if words and words[0] == "[unk]":
         words = words[1:]
-    return " ".join(words) in {"aris", "iris", "hey aris", "hey iris"}
+    # A command outside the tiny grammar appears as a trailing unknown.
+    # Only accept this shape after an explicit greeting. The unrestricted
+    # pass must still identify the name and a real command.
+    return words in (["hey", "iris", "[unk]"], ["hey", "aris", "[unk]"]) or " ".join(words) in {"aris", "iris", "hey aris", "hey iris"}
 
 
 def wake_tail(text):
@@ -325,7 +328,7 @@ def process_audio():
             full_text = transcribe_audio(wake_audio_buffer)
             full_tail = wake_tail(full_text)
             wake_audio_buffer = []
-            if full_tail is None:
+            if full_tail is None or (text.endswith("[unk]") and not full_tail):
                 return
             if full_tail:
                 start_conversation()

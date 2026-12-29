@@ -14,7 +14,7 @@ from vosk import KaldiRecognizer, Model, SetLogLevel
 
 SetLogLevel(-1)
 root = Path(__file__).resolve().parents[1]
-model_path = Path(os.environ.get("ARIS_VOSK_MODEL_DIR", str(Path(os.environ.get("LOCALAPPDATA", "")) / "ARIS" / "models" / "vosk-model-small-en-in-0.4")))
+model_path = Path(os.environ.get("ARIS_VOSK_MODEL_DIR", str(Path(os.environ.get("LOCALAPPDATA", "")) / "ARIS" / "models" / "vosk-model-small-en-us-0.15")))
 if not (model_path / "am").is_dir():
     raise SystemExit("Offline speech model is not installed.")
 spec = importlib.util.spec_from_file_location("aris_voice_worker", root / "voice" / "worker.py")
@@ -25,7 +25,8 @@ worker.model = model
 
 fixtures = [
     ("Hey Iris", True), ("Iris", True),
-    ("Hey ARIS", None), ("Hey Aries", False), ("Hey Iris, open Chrome", None),
+    ("Hey ARIS", None), ("Hey Aries", False), ("Hey Iris, open Chrome", True if "en-us" in model_path.name else None),
+    ("Harris", False), ("Hey Harris", False), ("Hey there", False), ("Hey there's", False),
     ("here is the answer", False), ("Irish coffee", False), ("open Chrome", False),
     ("I know Iris", False), ("hey Irish coffee", False), ("hey Alice", False),
 ]
@@ -70,7 +71,7 @@ def check_worker(blocks, rate):
             worker.AUDIO_QUEUE.put(block)
             worker.process_audio()
             if ack.called or start.called or finish.called:
-                return True
+                return finish.call_args.args[0] if finish.called else True
     return False
 
 failures = []
@@ -86,8 +87,10 @@ with tempfile.TemporaryDirectory(prefix="aris-wake-check-") as folder:
             accepted = candidate and worker.wake_tail(full) is not None
             endpoint_accepted = check_worker(blocks, rate)
             print(json.dumps({"phrase": phrase, "rate": rate, "grammar": grammar, "full": full, "accepted": accepted, "worker_accepted": endpoint_accepted}), flush=True)
-            if expected is not None and (accepted != expected or endpoint_accepted != expected):
+            if expected is not None and (accepted != expected or bool(endpoint_accepted) != expected):
                 failures.append((phrase, rate))
+            if phrase == "Hey Iris, open Chrome" and expected and endpoint_accepted != "open chrome":
+                failures.append(("command tail", rate))
             if phrase == "open Chrome":
                 if full != "open chrome":
                     failures.append(("separate command", rate))

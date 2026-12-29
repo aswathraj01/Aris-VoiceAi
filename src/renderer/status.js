@@ -1,6 +1,6 @@
 const labels = {
   idle: ['Microphone off', 'Enable “Microphone wake word” from the tray'],
-  armed: ['Wake word on', 'Say “ARIS” or “Hey ARIS” to start a request'],
+  armed: ['Wake word on', 'Say “Iris” or “Hey Iris” to start a request'],
   listening: ['Listening', 'Wake word heard. Say your request.'],
   thinking: ['Thinking', 'Processing on this computer'],
   working: ['Working', 'Running an approved task'],

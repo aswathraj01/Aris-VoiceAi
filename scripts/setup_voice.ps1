@@ -3,10 +3,8 @@ $ErrorActionPreference = 'Stop'
 $root = Join-Path $env:LOCALAPPDATA 'ARIS'
 $venv = Join-Path $root 'venv'
 $models = Join-Path $root 'models'
-$modelName = 'vosk-model-small-en-in-0.4'
+$modelName = 'vosk-model-small-en-us-0.15'
 $modelPath = Join-Path $models $modelName
-$archive = Join-Path $env:TEMP ($modelName + '.zip')
-$extractRoot = Join-Path $env:TEMP 'aris-vosk-model-extract'
 $python = Get-Command python -ErrorAction SilentlyContinue
 
 if (-not $python) {
@@ -23,12 +21,19 @@ $venvPython = Join-Path $venv 'Scripts\python.exe'
 if ($LASTEXITCODE -ne 0) { throw 'Could not install the local voice dependencies.' }
 
 if (-not (Test-Path (Join-Path $modelPath 'am'))) {
-    if (Test-Path $extractRoot) { Remove-Item -LiteralPath $extractRoot -Recurse -Force }
-    Invoke-WebRequest -Uri ('https://alphacephei.com/vosk/models/' + $modelName + '.zip') -OutFile $archive
-    Expand-Archive -LiteralPath $archive -DestinationPath $extractRoot -Force
-    Move-Item -LiteralPath (Join-Path $extractRoot $modelName) -Destination $modelPath -Force
-    Remove-Item -LiteralPath $archive -Force
-    Remove-Item -LiteralPath $extractRoot -Recurse -Force
+    $stage = New-Item -ItemType Directory -Path (Join-Path $models ([guid]::NewGuid().ToString()))
+    $archive = Join-Path $stage.FullName 'model.zip'
+    try {
+        Invoke-WebRequest -UseBasicParsing -Uri ('https://alphacephei.com/vosk/models/' + $modelName + '.zip') -OutFile $archive
+        if ((Get-FileHash -LiteralPath $archive).Hash -ne '30F26242C4EB449F948E42CB302DD7A686CB29A3423A8367F99FF41780942498') {
+            throw 'The Vosk archive failed SHA-256 verification.'
+        }
+        Expand-Archive -LiteralPath $archive -DestinationPath $stage.FullName
+        if (Test-Path -LiteralPath $modelPath) { throw "Move the incomplete model aside and retry: $modelPath" }
+        Move-Item -LiteralPath (Join-Path $stage.FullName $modelName) -Destination $modelPath
+    } finally {
+        Remove-Item -LiteralPath $stage.FullName -Recurse -Force
+    }
 }
 
 Write-Host 'ARIS offline speech recognition is ready.'
