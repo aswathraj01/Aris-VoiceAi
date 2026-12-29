@@ -425,6 +425,9 @@ async function ensureLocalOllama(signal) {
     return await getTags();
   } catch {}
 
+  if (process.env.ARIS_OLLAMA_MANAGED === '1') {
+    throw new Error('Private Ollama server unavailable.');
+  }
   const localAppData = process.env.LOCALAPPDATA || '';
   const executable = process.env.ARIS_OLLAMA_EXECUTABLE || path.join(localAppData, 'Programs', 'Ollama', 'ollama.exe');
   if (!signal.aborted && fs.existsSync(executable)) {

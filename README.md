@@ -20,6 +20,10 @@ Skip the pull if you already have `qwen3:8b` or `qwen2.5-coder:7b`. The first is
 
 Voice setup creates a virtual environment under `%LOCALAPPDATA%\ARIS` and verifies the Vosk small US English 0.15 archive before extraction. An existing Indian English installation still works. Run setup again to add US English, or set `ARIS_VOSK_MODEL_DIR` to an extracted model directory.
 
+### Check local assets without opening a microphone
+
+Run `npm run offline:check` to load the speech worker, check local files and verify the inventory of a temporary cloud-disabled Ollama process. No downloads are attempted. For an optional live check, `npm run offline:session` starts a separate, disposable profile with the microphone off. Settings and preferences in that profile are discarded on exit. Only enable the microphone in a quiet room with everyone’s consent. Ask a simple question, confirm audible speech, cancel and turn the microphone off. Quit from the tray to end the private server. Leave Windows networking unchanged.
+
 ### Start offline
 
 ```powershell
