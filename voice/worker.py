@@ -442,7 +442,7 @@ def main():
     global model, armed, mode, selected_input_device_id, selected_output_device_id, conversation_timeout_seconds, conversation_active, recognizer
     model_path = Path(sys.argv[1]).expanduser() if len(sys.argv) > 1 else None
     if model_path is None or not (model_path / "am").is_dir():
-        send("error", message="Offline speech model is missing at " + str(model_path) + ". Run the voice setup instructions.")
+        send("error", message="Vosk model missing. Check ARIS_VOSK_MODEL_DIR or run Set up offline voice in standard mode.")
         return 2
 
     try:
@@ -451,7 +451,7 @@ def main():
         if DEBUG_MODE:
             import traceback
             traceback.print_exc(file=sys.stderr)
-        send("error", message="Voice engine could not start: " + type(exc).__name__ + ": " + str(exc)[:240])
+        send("error", message="Vosk model could not load. Check the extracted model folder or rerun Set up offline voice in standard mode.")
         return 2
 
     threading.Thread(target=read_commands, daemon=True).start()

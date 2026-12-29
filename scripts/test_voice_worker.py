@@ -144,6 +144,14 @@ class VoiceTests(unittest.TestCase):
             self.assertFalse(worker.armed)
             self.assertIn("Speech output failed", send.call_args.kwargs["message"])
 
+    def test_invalid_model_stops_before_audio_and_hides_private_paths(self):
+        with patch.object(worker.sys, "argv", ["worker.py", "model"]), patch.object(worker.Path, "is_dir", return_value=True), patch.object(worker, "Model", side_effect=RuntimeError("private path")), patch.object(worker, "open_input_stream") as start, patch.object(worker, "send") as send:
+            self.assertEqual(worker.main(), 2)
+            start.assert_not_called()
+            message = send.call_args.kwargs["message"]
+            self.assertIn("Set up offline voice", message)
+            self.assertNotIn("private path", message)
+
     def test_missing_model_never_loads_current_directory(self):
         with patch.object(worker.sys, "argv", ["worker.py"]), patch.object(worker, "send") as send:
             self.assertEqual(worker.main(), 2)

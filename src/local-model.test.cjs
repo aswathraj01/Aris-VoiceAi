@@ -30,3 +30,16 @@ test('offline mode blocks browser and unknown tools by default', () => {
   }
   assert.equal(allowTool({ name: 'searchFiles' }, true), true);
 });
+
+test('model problems give distinct local recovery advice without speaking raw configuration', () => {
+  const { modelGuidance } = require('./local-model.cjs');
+  for (const [models, expected] of [[[null], /No matching/], [[{ name: 'private', remote_host: 'private' }], /remote or incomplete/]]) {
+    assert.throws(() => selectModel({models}, 'private'), error => {
+      assert.match(modelGuidance(error), expected);
+      assert.doesNotMatch(modelGuidance(error), /private|pull/);
+      return true;
+    });
+  }
+  assert.match(modelGuidance(Error('fetch failed')), /Start Ollama/);
+  assert.match(modelGuidance(Error('Local model returned HTTP 500')), /could not answer/);
+});

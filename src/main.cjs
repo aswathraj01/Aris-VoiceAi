@@ -7,7 +7,7 @@ const { approvedRootsFromFile, parseLocalRequest, runLocalRequest } = require('.
 const { applyPreferenceRequest, parsePreferenceRequest, preferenceContext } = require('./preferences.cjs');
 const { DEFAULT_AUDIO_SETTINGS, audioSettingsFromFile, parseAudioRequest, resolveDevice, validateAudioSettings } = require('./audio.cjs');
 
-const { localChatUrl, selectModel, allowTool } = require('./local-model.cjs');
+const { modelGuidance, localChatUrl, selectModel, allowTool } = require('./local-model.cjs');
 
 const APP_ID = 'com.aris.assistant';
 const OVERLAY_HOTKEY = 'CommandOrControl+Alt+Shift+A';
@@ -597,7 +597,7 @@ async function answerLocally(userText) {
       if (wakeWordEnabled) resumeVoiceListening();
     } else {
       setStatus('speaking');
-      const reason = /Local model is not installed|downloaded local model/.test(String(error?.message)) ? error.message : 'Local Ollama is unavailable. Start Ollama and try again.';
+      const reason = modelGuidance(error);
       setDetail(reason + (wakeWordEnabled ? ' Say “Iris” to try again.' : ' ' + DEFAULT_DETAIL));
       if (wakeWordEnabled && !sendWorker('speak', { text: reason })) resumeVoiceListening();
     }
