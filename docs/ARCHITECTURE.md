@@ -46,7 +46,7 @@ Only a deterministic “remember …” request writes a preference. “List pre
 
 ## Section 3 local tools
 
-The coordinator recognizes only three initial task patterns: open Chrome, open Gmail in Chrome, and search for a filename. The first two launch a fixed executable/URL without a shell. Search traverses only valid local directories from `%APPDATA%\aris-desktop\approved_roots.json` (actual app-data folder varies by Windows profile), skips symlinks and common system/dependency directories, and returns names only. Traversal has depth, entry, and result limits. A local `action-log.json` stores the timestamp, action name, and outcome for the latest 100 actions; it excludes prompts and filenames. Gmail launch opens the site and does not read or send mail.
+The coordinator recognizes browser commands for Chrome, Google, Gmail and YouTube, plus approved filename searches. Offline mode blocks browser tools before dispatch. Standard mode opens fixed browser targets without a shell. Search traverses only valid local directories from `%APPDATA%\aris-desktop\approved_roots.json` (actual app-data folder varies by Windows profile), skips symlinks and common system/dependency directories, and returns names only. Traversal has depth, entry, and result limits. A local `action-log.json` stores the timestamp, action name, and outcome for the latest 100 actions; it excludes prompts and filenames. Gmail launch opens the site and does not read or send mail.
 
 ## Planned request flow
 

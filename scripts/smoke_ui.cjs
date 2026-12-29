@@ -65,6 +65,23 @@ async function run() {
         ARIS_VOSK_MODEL_DIR: model, ARIS_DEBUG: '0', ARIS_OLLAMA_URL: 'http://' + host + '/api/chat' }
     });
     page = await app.firstWindow();
+    // Observe actual application fetch destinations without mocking Ollama.
+    // Block browser requests and fail if the turn tries any external host.
+    const rendererRequests = [];
+    await page.route(/^https?:/, route => {
+      rendererRequests.push(route.request().url());
+      return route.abort();
+    });
+    await app.evaluate((_, expectedHost) => {
+      const realFetch = globalThis.fetch;
+      globalThis.testDestinations = [];
+      globalThis.fetch = (input, options) => {
+        const url = new URL(input.url || input);
+        globalThis.testDestinations.push(url.href);
+        if (url.protocol !== 'http:' || url.host !== expectedHost) throw new Error('External request');
+        return realFetch(input, options);
+      };
+    }, host);
     const waitState = state => page.locator('[data-state="' + state + '"]').waitFor({ timeout: 25000 });
     await waitState('idle');
     assert.equal(await page.locator('#mic').getAttribute('aria-pressed'), 'false');
@@ -131,6 +148,10 @@ async function run() {
     await page.locator('#mic').click();
     await waitState('idle');
     assert.equal(await page.locator('#mic').getAttribute('aria-pressed'), 'false');
+    const destinations = await app.evaluate(() => globalThis.testDestinations);
+    assert.deepEqual(destinations, ['http://' + host + '/api/tags', 'http://' + host + '/api/chat']);
+    assert.deepEqual(rendererRequests, []);
+    console.log('Only local model inventory and chat fetched', destinations);
     console.log('PASS: startup, consent, wake, recognition, local inference, speech, follow-up, cancel, off');
   } catch (error) {
     if (page) console.error(await page.evaluate(() => [document.body.innerText, window.historyForTest]).catch(() => 'closed'));

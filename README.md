@@ -55,7 +55,7 @@ python -B scripts/test_voice_worker.py
 npm run test:ui
 ```
 
-The UI test launches Electron in offline mode with a disposable profile, synthetic audio and a private loopback Ollama server. It checks real recognition, inference, non-silent speech synthesis, error recovery, timeout, cancellation and microphone controls. It never opens a physical audio device. Add `-- --capture` to refresh the screenshot.
+The UI test launches Electron in offline mode with a disposable profile, synthetic audio and a private loopback Ollama server. It checks real recognition, inference, non-silent speech synthesis, error recovery, timeout, cancellation and microphone controls. It checks the main process fetch destinations and fails on any overlay HTTP request during the turn. It never opens a physical audio device. Add `-- --capture` to refresh the screenshot.
 
 **Candidate status** · See the [acceptance checklist](docs/ACCEPTANCE.md) for evidence and remaining checks. The Windows build is unsigned. No distribution license has been selected.
 
