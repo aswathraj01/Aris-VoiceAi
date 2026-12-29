@@ -12,14 +12,14 @@
 ## Run
 
 ```powershell
-npm start
+npm start -- --offline
 ```
 
 For live diagnostics, run `npm run debug`. This opens ARIS with a Debug Console window and prints app/worker logs to the launching terminal. For an installed build, start `ARIS.exe --aris-debug`. To begin a debug session with the microphone enabled, use `ARIS.exe --aris-debug --aris-debug-listen`; this is session-only, and the tray toggle turns it back off. the same console opens. Debug launches do not modify the Windows startup setting. Logs are also written to `%LOCALAPPDATA%\ARIS\logs\aris.log`. Diagnostic logs omit recognized speech and assistant replies. If the worker crashes while wake mode is enabled, ARIS retries up to three times; open the Debug Console for the exit code and Python/PortAudio error.
 
 ### One-time offline voice setup
 
-Run `powershell -NoProfile -File scripts/setup_voice.ps1`. It installs pinned Python voice packages into `%LOCALAPPDATA%\ARIS\venv` and downloads the Vosk Indian-English model to `%LOCALAPPDATA%\ARIS\models`. The [official Vosk model page](https://alphacephei.com/vosk/models) lists the small Indian-English model at about 36 MB; it is downloaded once and is not stored in Git.
+Run `powershell -NoProfile -File scripts/setup_voice.ps1`. It installs pinned Python voice packages into `%LOCALAPPDATA%\ARIS\venv` and downloads the Vosk US English model to `%LOCALAPPDATA%\ARIS\models`. The [official Vosk model page](https://alphacephei.com/vosk/models) lists the small US English model at about 40 MB; it is downloaded once and is not stored in Git.
 
 ARIS uses Vosk for offline speech recognition, Windows System.Speech for offline speech output, and only the local Ollama API at `127.0.0.1:11434` for replies. It sends no microphone audio to a cloud speech service and stores no transcript history in this section. If `qwen3:8b` is absent, run `ollama pull qwen3:8b`.
 

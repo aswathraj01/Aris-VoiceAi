@@ -20,7 +20,7 @@ Requires Windows 10/11 x64, Node.js LTS, Python 3.11+ and optionally Ollama for 
 
 ```powershell
 npm ci
-npm start
+npm start -- --offline
 ```
 
 For offline voice setup, run:
@@ -29,6 +29,8 @@ For offline voice setup, run:
 powershell -NoProfile -File scripts/setup_voice.ps1
 ollama pull qwen3:8b
 ```
+
+The `--offline` switch blocks browser actions. For local answers ARIS prefers qwen3:8b and can use an installed qwen2.5-coder:7b if the primary model is absent. An explicit ARIS_OLLAMA_MODEL is never silently substituted.
 
 Enable **Microphone wake word** from the notification-area tray. Say “Hey Iris” to begin; turn off the tray toggle to stop listening. Use **Audio Settings** to choose a microphone or speaker and enable optional voice switching. See the [developer guide](docs/DEVELOPMENT.md) for privacy controls and troubleshooting.
 
@@ -57,7 +59,7 @@ No license has been selected yet. Do not redistribute this project until its own
 ### Offline verification (development)
 
 After the one-time package and model downloads, disconnect internet while leaving the
-local Ollama service running. Launch with `npm start`, enable the microphone in
+local Ollama service running. Launch with `npm start -- --offline`, enable the microphone in
 the tray, say “Hey Iris”, wait for “Mm-hmm”, then ask an offline question such as
 “What is 2 plus 2?” Verify a spoken reply, a second question without repeating
 the wake word, and automatic return to wake mode after the selected silence

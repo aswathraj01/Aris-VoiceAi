@@ -21,4 +21,17 @@ function requireLocalModel(tags, name) {
   return match;
 }
 
-module.exports = { localChatUrl, requireLocalModel };
+function selectModel(tags, explicit) {
+  if (explicit) return requireLocalModel(tags, explicit).name;
+  const primary = 'qwen3:8b';
+  const fallback = 'qwen2.5-coder:7b';
+  const useFallback = Array.isArray(tags?.models) &&
+    !tags.models.some(m => m?.name === primary) && tags.models.some(m => m?.name === fallback);
+  return requireLocalModel(tags, useFallback ? fallback : primary).name;
+}
+
+function allowTool(request, offline) {
+  return !offline || !request || request.name === 'searchFiles';
+}
+
+module.exports = { localChatUrl, requireLocalModel, selectModel, allowTool };

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { localChatUrl, requireLocalModel } = require('./local-model.cjs');
+const { localChatUrl, requireLocalModel, selectModel, allowTool } = require('./local-model.cjs');
 
 test('only explicit loopback HTTP chat endpoints are allowed', () => {
   for (const host of ['127.0.0.1', 'localhost', '[::1]']) assert.equal(localChatUrl('http://' + host + ':11434/api/chat').pathname, '/api/chat');
@@ -12,4 +12,21 @@ test('requires downloaded model and rejects cloud-backed entries', () => {
   assert.throws(() => requireLocalModel({models: []}, local.name));
   assert.throws(() => requireLocalModel({models: [{...local, remote_host: 'elsewhere'}]}, local.name));
   assert.throws(() => requireLocalModel({models: [{...local, size: 0}]}, local.name));
+});
+
+test('automatic model choice respects explicit selection and refuses cloud metadata', () => {
+  const coder = { name: 'qwen2.5-coder:7b', size: 10, digest: 'abc' };
+  const primary = { ...coder, name: 'qwen3:8b' };
+  assert.equal(selectModel({ models: [coder] }), coder.name);
+  assert.equal(selectModel({ models: [coder, primary] }), primary.name);
+  assert.throws(() => selectModel({ models: [coder] }, primary.name));
+  assert.throws(() => selectModel({ models: [{ ...coder, remote_model: 'cloud' }] }));
+});
+
+test('offline mode blocks browser and unknown tools by default', () => {
+  for (const name of ['openChrome', 'openGoogle', 'openGmail', 'searchYouTube', 'unknown']) {
+    assert.equal(allowTool({ name }, true), false);
+    assert.equal(allowTool({ name }, false), true);
+  }
+  assert.equal(allowTool({ name: 'searchFiles' }, true), true);
 });

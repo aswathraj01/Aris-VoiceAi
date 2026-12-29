@@ -7,7 +7,7 @@ const { approvedRootsFromFile, parseLocalRequest, runLocalRequest } = require('.
 const { applyPreferenceRequest, parsePreferenceRequest, preferenceContext } = require('./preferences.cjs');
 const { DEFAULT_AUDIO_SETTINGS, audioSettingsFromFile, parseAudioRequest, resolveDevice, validateAudioSettings } = require('./audio.cjs');
 
-const { localChatUrl, requireLocalModel } = require('./local-model.cjs');
+const { localChatUrl, selectModel, allowTool } = require('./local-model.cjs');
 
 const APP_ID = 'com.aris.assistant';
 const OVERLAY_HOTKEY = 'CommandOrControl+Alt+Shift+A';
@@ -15,7 +15,7 @@ const CANCEL_HOTKEY = 'CommandOrControl+Alt+Shift+X';
 const CONVERSATION_TIMEOUT_OPTIONS = new Set([10, 15, 20]);
 const DEFAULT_CONVERSATION_TIMEOUT_SECONDS = 15;
 const DEFAULT_DETAIL = 'Microphone off. Enable wake word from the tray';
-const MODEL_NAME = process.env.ARIS_OLLAMA_MODEL || 'qwen3:8b';
+const OFFLINE = process.argv.includes('--offline');
 const CHAT_URL = process.env.ARIS_OLLAMA_URL || 'http://127.0.0.1:11434/api/chat';
 const DEBUG_MODE = process.argv.includes('--aris-debug') || process.env.ARIS_DEBUG === '1';
 const MAX_RESTART_ATTEMPTS = 3;
@@ -424,9 +424,13 @@ async function ensureLocalOllama(signal) {
 
   const localAppData = process.env.LOCALAPPDATA || '';
   const executable = process.env.ARIS_OLLAMA_EXECUTABLE || path.join(localAppData, 'Programs', 'Ollama', 'ollama.exe');
-  if (fs.existsSync(executable)) {
+  if (!signal.aborted && fs.existsSync(executable)) {
     try {
-      const server = spawn(executable, ['serve'], { detached: true, windowsHide: true, stdio: 'ignore' });
+      const server = spawn(executable, ['serve'], {
+        detached: true, windowsHide: true, stdio: 'ignore',
+        env: { ...process.env, OLLAMA_NO_CLOUD: 'true', OLLAMA_HOST: base.host }
+      });
+      server.on('error', () => setDetail('Ollama could not start. Check its installation.'));
       server.unref();
     } catch {}
   }
@@ -452,12 +456,14 @@ async function answerLocally(userText) {
       setStatus('working');
       setDetail('Running an approved local action…');
       const rootsPath = path.join(app.getPath('userData'), 'approved_roots.json');
-      const result = preferenceRequest
+      const result = !allowTool(parsedAction, OFFLINE)
+        ? { action: parsedAction.name, ok: false, text: 'Browser commands are disabled in offline mode.' }
+        : preferenceRequest
         ? applyPreferenceRequest(preferencesPath(), preferenceRequest)
         : audioRequest
           ? await applyVoiceAudioRequest(audioRequest)
           : await runLocalRequest(parsedAction, { approvedRoots: approvedRootsFromFile(rootsPath), lastYouTubeSearchQuery });
-      if (['searchYouTube', 'searchAndPlayYouTube'].includes(parsedAction?.name) && parsedAction.query) lastYouTubeSearchQuery = parsedAction.query;
+      if (result.ok !== false && ['searchYouTube', 'searchAndPlayYouTube'].includes(parsedAction?.name) && parsedAction.query) lastYouTubeSearchQuery = parsedAction.query;
       if (currentRequest !== controller || quitting) return;
       currentRequest = null;
       recordAction(result.action, result.ok === false ? 'failed' : 'completed');
@@ -479,7 +485,8 @@ async function answerLocally(userText) {
     } catch {}
 
     const tags = await ensureLocalOllama(controller.signal);
-    requireLocalModel(tags, MODEL_NAME);
+    const model = selectModel(tags, process.env.ARIS_OLLAMA_MODEL);
+    setDetail('Thinking locally with ' + model);
 
     const systemText = [
       'You are ARIS, a friendly spoken desktop assistant. Answer briefly and naturally, with no markdown formatting.',
@@ -494,7 +501,7 @@ async function answerLocally(userText) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: MODEL_NAME,
+        model,
         messages: [
           { role: 'system', content: systemText },
           { role: 'user', content: userText }
@@ -565,12 +572,12 @@ function updateTrayMenu() {
   tray.setToolTip(wakeWordEnabled ? 'ARIS — wake word on' : 'ARIS — microphone off');
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: showOverlay ? 'Hide status overlay' : 'Show status overlay', click: showOrHideOverlay },
-    { label: 'Status: ' + status, enabled: false },
+    { label: (OFFLINE ? 'Offline: ' : 'Status: ') + status, enabled: false },
     { type: 'separator' },
     { label: 'Microphone wake word', type: 'checkbox', checked: wakeWordEnabled, click: toggleWakeWord },
     { label: 'Audio Settings…', click: openAudioSettings },
     { label: DEBUG_MODE ? 'Debug Console…' : 'Open Debug Log', click: DEBUG_MODE ? showDebugConsole : () => void shell.openPath(debugLogPath()) },
-    { label: 'Set up offline voice', click: launchVoiceSetup },
+    { label: OFFLINE ? 'Voice setup requires online mode' : 'Set up offline voice', enabled: !OFFLINE, click: launchVoiceSetup },
     { label: 'Open saved preferences', click: openPreferencesFile },
     { label: 'Open local action log', click: openActionLog },
     { label: 'Cancel: Ctrl+Alt+Shift+X', enabled: false },
