@@ -37,7 +37,9 @@ The equivalent executable switch is `ARIS.exe --offline`. This mode disables bro
 1. Click or right-click the robot, or press Enter or Space when focused. Choose **Enable microphone** from this menu or the Windows tray. The microphone stays off at launch and when you open the menu.
 2. Say **“Hey A.R.I.S.”** (speak the four initials) or **“Hey Iris”**, wait for “Mm-hmm,” then ask **“What is two plus two?”** You can also try one utterance, such as “Hey Iris, what is two plus two?”
 3. Ask a follow-up before the silence timeout. Choose 10, 15 or 20 seconds in **Audio Settings**.
-4. **Cancel turn** or **Ctrl+Alt+Shift+X** interrupts the turn and returns to wake mode. **Turn microphone off** closes the worker and stops listening. **Ctrl+Alt+Shift+A** toggles the overlay. Hiding the avatar leaves the microphone setting unchanged. Open the menu for **Audio settings** or **Quit ARIS**.
+4. While listening, say **help**, **what time is it**, **what is the date**, or **calculate six times seven**. These use the local clock and arithmetic without calling Ollama. Use plus, minus, times or divided by with two numbers (spoken zero through twenty or up to six digits each).
+5. Say **stop** or **cancel** while listening to return to wake mode, or **turn microphone off** to disarm. During playback use the keyboard or menu because capture pauses.
+6. **Cancel turn** or **Ctrl+Alt+Shift+X** interrupts the turn and returns to wake mode. **Turn microphone off** closes the worker and stops listening. **Ctrl+Alt+Shift+A** toggles the overlay. Hiding the avatar leaves the microphone setting unchanged. Open the menu for **Audio settings** or **Quit ARIS**.
 
 The unrestricted recognizer must independently confirm the wake phrase. The English Windows voice rendered “Hey ARIS” like “Harris” in testing. That ambiguous match stays blocked. Spelled initials require a greeting and a complete independent spelling. They wake ARIS without dispatching a command. Performance varies by accent and microphone.
 

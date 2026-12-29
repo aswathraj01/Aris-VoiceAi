@@ -26,6 +26,7 @@ let tray;
 let voiceWorker;
 let voiceReady = false;
 let wakeWordEnabled = false;
+const { utility, control } = require('./utility.cjs');
 let conversationActive = false;
 let conversationTimeoutSeconds = DEFAULT_CONVERSATION_TIMEOUT_SECONDS;
 let lastYouTubeSearchQuery = '';
@@ -457,6 +458,20 @@ async function ensureLocalOllama(signal) {
 
 async function answerLocally(userText) {
   setStatus('thinking');
+  const command = control(userText);
+  if (command === 'cancel') return cancelCurrentTurn();
+  if (command === 'off') return toggleWakeWord();
+  const answer = utility(userText);
+  if (answer) {
+    setMessage(answer);
+    setDetail('Speaking.');
+    setStatus('speaking');
+    if (!sendWorker('speak', { text: answer })) {
+      setStatus('paused');
+      setDetail('Speech output unavailable. ' + answer);
+    }
+    return;
+  }
   const parsedAction = parseLocalRequest(userText);
   const preferenceRequest = parsePreferenceRequest(userText);
   const audioRequest = parseAudioRequest(userText);

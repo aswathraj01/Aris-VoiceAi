@@ -42,7 +42,7 @@ async function run() {
     fs.writeFileSync(worker, original.replace('import sounddevice as sd', 'import fixture_audio as sd'));
     assert(!fs.readFileSync(worker, 'utf8').includes('sounddevice'));
     assert(fs.existsSync(python) && fs.existsSync(path.join(model, 'am')), 'Run voice setup first');
-    for (const [name, text] of [['wake', 'Hey A.R.I.S.'], ['question', 'What is two plus two?']]) {
+    for (const [name, text] of [['wake', 'Hey A.R.I.S.'], ['question', 'What is the capital of France?'], ['math', 'What is two plus two?']]) {
       execFileSync('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File',
         path.join(voice, 'synthesize.ps1'), path.join(dir, name + '.wav'), text], { windowsHide: true });
     }
@@ -174,12 +174,15 @@ async function run() {
     console.log('Playback mouth heights', mouthHeights);
     const history = await page.evaluate(() => window.historyForTest);
     console.log(history);
-    assert(history.some(x => /\b(4|four)\b/i.test(x)), 'Expected a correct spoken answer');
-    assert(history.some(x => /what is two plus two/i.test(x)));
+    assert(history.some(x => /\bParis\b/i.test(x)), 'Expected a correct spoken answer');
+    assert(history.some(x => /capital of france/i.test(x)));
     assert(history.some(x => x.startsWith('Wake word heard. One moment')));
     const samples = fs.readFileSync(path.join(dir, 'speech.txt'), 'utf8').trim().split(/\s+/).map(Number);
     assert(samples.length === 2 && samples.every(n => n > 1000));
     console.log('Non-silent SAPI sample counts', samples);
+    await page.waitForFunction(() => window.historyForTest.includes('The answer is 4.'));
+    await waitState('listening');
+    assert.equal(fs.readFileSync(path.join(dir, 'speech.txt'), 'utf8').trim().split('\n').length, 3);
     // Allow one real silence timeout, then interrupt an acknowledgment
     // held by the fake playback sink. The new worker must only await wake.
     await waitState('armed');

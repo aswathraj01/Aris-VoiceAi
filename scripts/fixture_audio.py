@@ -25,7 +25,7 @@ class RawInputStream:
         if (root / "fail-once").exists():
             (root / "fail-once").unlink()
             raise RuntimeError("Simulated unavailable input")
-        for name in ("wake", "question"):
+        for name in ("wake", "question", "math"):
             fixture = root / (name + ".wav")
             if not fixture.exists():
                 continue
