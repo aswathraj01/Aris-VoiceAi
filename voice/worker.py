@@ -29,6 +29,7 @@ DEBUG_MODE = os.environ.get("ARIS_DEBUG") == "1"
 MAX_WAKE_BUFFER_BLOCKS = 64
 AUDIO_QUEUE = queue.Queue(maxsize=48)
 COMMAND_QUEUE = queue.Queue()
+controller_closed = threading.Event()
 model = None
 recognizer = None
 stream = None
@@ -50,11 +51,21 @@ def send(kind, **values):
 
 
 def read_commands():
-    for line in sys.stdin:
-        try:
-            COMMAND_QUEUE.put(json.loads(line))
-        except (json.JSONDecodeError, TypeError):
-            send("error", message="Voice worker received an invalid control message.")
+    try:
+        for line in sys.stdin:
+            try:
+                command = json.loads(line)
+                if not isinstance(command, dict):
+                    raise TypeError()
+                COMMAND_QUEUE.put(command)
+            except (json.JSONDecodeError, TypeError):
+                send("error", message="Voice worker received an invalid control message.")
+                return
+    finally:
+        # The Electron process owns consent. A broken pipe must end capture
+        # even when no explicit shutdown message could be delivered.
+        controller_closed.set()
+        COMMAND_QUEUE.put({"action": "shutdown"})
 
 
 def enumerate_devices():
@@ -186,7 +197,7 @@ def open_input_stream():
 
 def begin_wake_monitoring():
     global recognizer, mode, wake_audio_buffer
-    if not armed or mode == "awaiting":
+    if controller_closed.is_set() or not armed or mode == "awaiting":
         return
     close_input_stream()
     clear_audio_queue()
@@ -199,6 +210,8 @@ def begin_wake_monitoring():
 
 def begin_command_capture(conversation=False):
     global recognizer, mode, command_started_at, last_voice_activity_at
+    if controller_closed.is_set():
+        return
     close_input_stream()
     clear_audio_queue()
     open_input_stream()
@@ -385,7 +398,7 @@ def speak_text(text):
 
 
 def main():
-    global model, armed, mode, selected_input_device_id, selected_output_device_id, conversation_timeout_seconds, conversation_active
+    global model, armed, mode, selected_input_device_id, selected_output_device_id, conversation_timeout_seconds, conversation_active, recognizer
     model_path = Path(sys.argv[1]).expanduser() if len(sys.argv) > 1 else None
     if model_path is None or not (model_path / "am").is_dir():
         send("error", message="Offline speech model is missing at " + str(model_path) + ". Run the voice setup instructions.")
@@ -410,7 +423,9 @@ def main():
         except queue.Empty:
             pass
 
-        if is_listening and mode in {"wake", "command", "conversation"}:
+        if controller_closed.is_set():
+            command = {"action": "shutdown"}
+        if command is None and is_listening and mode in {"wake", "command", "conversation"}:
             process_audio()
         if command is None:
             continue
@@ -510,15 +525,11 @@ def main():
                     if DEBUG_MODE:
                         import traceback
                         traceback.print_exc(file=sys.stderr)
+                    armed = False
+                    conversation_active = False
+                    close_input_stream()
+                    clear_audio_queue()
                     send("error", message="Speech output failed: " + type(exc).__name__ + ": " + str(exc)[:240])
-                    if armed:
-                        try:
-                            if conversation_active:
-                                begin_command_capture(conversation=True)
-                            else:
-                                begin_wake_monitoring()
-                        except Exception:
-                            armed = False
         elif action == "shutdown":
             armed = False
             conversation_active = False

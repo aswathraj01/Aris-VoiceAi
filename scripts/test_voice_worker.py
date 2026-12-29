@@ -105,6 +105,24 @@ class VoiceTests(unittest.TestCase):
         with patch.object(worker, "make_recognizer", return_value=recognizer):
             self.assertEqual(worker.transcribe_audio([b"a", b"b"]), "hey iris open chrome")
 
+    def test_closed_controller_prevents_rearming(self):
+        with patch.object(worker.sys, "stdin", []), patch.object(worker, "COMMAND_QUEUE", worker.queue.Queue()), patch.object(worker, "controller_closed", worker.threading.Event()), patch.object(worker, "open_input_stream") as start:
+            worker.read_commands()
+            self.assertEqual(worker.COMMAND_QUEUE.get_nowait()["action"], "shutdown")
+            worker.begin_wake_monitoring()
+            worker.begin_command_capture(conversation=True)
+            start.assert_not_called()
+
+    def test_failed_speech_disarms_instead_of_reopening_input(self):
+        commands = worker.queue.Queue()
+        commands.put({"action": "speak", "text": "hello"})
+        commands.put({"action": "shutdown"})
+        with patch.object(worker, "COMMAND_QUEUE", commands), patch.object(worker.sys, "argv", ["worker.py", "model"]), patch.object(worker.Path, "is_dir", return_value=True), patch.object(worker.threading, "Thread"), patch.object(worker, "speak_text", side_effect=RuntimeError("no output")), patch.object(worker, "open_input_stream") as start, patch.object(worker, "send") as send:
+            self.assertEqual(worker.main(), 0)
+            start.assert_not_called()
+            self.assertFalse(worker.armed)
+            self.assertIn("Speech output failed", send.call_args.kwargs["message"])
+
     def test_missing_model_never_loads_current_directory(self):
         with patch.object(worker.sys, "argv", ["worker.py"]), patch.object(worker, "send") as send:
             self.assertEqual(worker.main(), 2)

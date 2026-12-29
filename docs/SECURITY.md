@@ -17,7 +17,7 @@ Audio Settings enumerates device metadata only; it does not request a stream or 
 
 ## Installer and startup
 
-The NSIS installer is per-user. Startup registration runs ARIS under the same Windows account and is controlled by the tray setting. Voice setup is a fixed project script launched only after the user chooses the tray action; it installs pinned Python packages and downloads the Vosk model. The installer does not bundle Python, a language model, user data, or credentials. Windows can block unsigned builds. Startup is opt-in. Debug mode never arms the microphone at launch.
+The NSIS installer is per-user. Startup registration runs ARIS under the same Windows account and is controlled by the tray setting. Voice setup is a fixed project script launched only after the user chooses the tray action; it installs pinned Python packages and downloads the Vosk model. The installer does not bundle Python, a language model, user data, or credentials. Windows can block unsigned builds. Startup is opt-in. Debug mode never arms the microphone at launch. The worker disarms on playback failure and exits if its controller pipe closes.
 
 ## Build dependency audit
 

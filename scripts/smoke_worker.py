@@ -37,8 +37,8 @@ try:
     configured = json.loads(lines.get(timeout=5))
     if configured.get("type") != "audio_configured":
         raise SystemExit("Voice worker did not acknowledge audio routing.")
-    process.stdin.write(json.dumps({"action": "shutdown"}) + "\n")
-    process.stdin.flush()
+    # Simulate the coordinator exiting before it can send shutdown.
+    process.stdin.close()
     exit_code = process.wait(timeout=20)
     if exit_code != 0:
         raise SystemExit("Voice worker exited with code " + str(exit_code))

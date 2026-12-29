@@ -5,7 +5,7 @@ Tested on Helix-Lap. This is an engineering candidate for local review. Release 
 | Check | Result |
 | --- | --- |
 | Install | Clean, isolated Python 3.13 voice environment, dependencies and verified US English archive passed. Worker loaded, configured routes and stopped. |
-| Regression suites | 17 JavaScript and 9 mocked Python tests passed. |
+| Regression suites | 17 JavaScript and 11 mocked Python tests passed. |
 | Synthetic recognition | “Hey Iris”, “Iris” and “Hey Iris, open Chrome” passed at 22,050 and 48,000 Hz. Exact combined command retained. All 11 negatives rejected at both rates. No browser launched. |
 | Known miss | “Hey ARIS” produced the same unrestricted US transcript as “Harris”. Do not accept that alias. |
 | Offline development UI | Checksum-verified Electron 45.2.3 archive, synthetic device, real Vosk and cloud-disabled loopback Ollama with qwen2.5-coder:7b. “What is two plus two?” returned “Two plus two is four.” Both SAPI buffers were non-silent. |
