@@ -1,25 +1,9 @@
-:root { color-scheme: dark; font: 12px "Segoe UI", sans-serif; color: #e9f8ff; }
 * { box-sizing: border-box; }
-body { margin: 0; overflow: hidden; }
-.panel {
-  --signal: #8cb6cb;
-  display: flex; align-items: center; gap: 18px; padding: 14px 18px;
-  height: 100vh; background: transparent;
-  text-shadow: 0 1px 2px #00101f, 0 0 3px #00101f, 0 0 6px #00101f, 0 1px 9px #00101f;
-}
-.copy { min-width: 0; flex: 1; }
-.brand { display: flex; align-items: center; gap: 8px; font-weight: 700; letter-spacing: .21em; color: #d6f2ff; }
-.version { font-size: 9px; letter-spacing: .12em; color: var(--signal); }
-.version::before { content: ""; display: inline-block; background: currentColor; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; }
-.status { font-size: 20px; font-weight: 600; margin: 2px 0; }
-.detail, .message { color: #e4f4ff; line-height: 16px; overflow-wrap: anywhere; }
-.message { color: #aff3ff; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
-.controls { display: flex; gap: 8px; margin-top: 10px; }
-button { font: 600 12px "Segoe UI"; color: #def8ff; background: #153043; border: 1px solid #42728d; border-radius: 16px; padding: 6px 14px; cursor: pointer; }
-button:hover { background: #24516a; }
-button:focus-visible { outline: 2px solid white; outline-offset: 2px; box-shadow: 0 0 0 6px #10243a; }
-button[aria-pressed=true] { color: #ffcec8; border-color: #bd776e; background: #321f29; }
-button:disabled { color: #adbeca; cursor: default; }
+html, body, .panel { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+.panel { display: grid; place-items: center; --signal: #8cb6cb; }
+#avatar { display: grid; padding: 0; border: 0; outline: none; background: transparent; cursor: pointer; }
+#avatar:focus-visible .pilot { filter: drop-shadow(0 0 1px white) drop-shadow(0 0 2px #1791ff); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 [data-state=armed] { --signal: #76dfff; }
 [data-state=listening] { --signal: #62f7c6; }
 [data-state=thinking], [data-state=working] { --signal: #c2a3ff; }
@@ -27,29 +11,30 @@ button:disabled { color: #adbeca; cursor: default; }
 [data-state=paused] { --signal: #ff9589; }
 [data-state=interrupted] { --signal: #ffcd75; }
 
-.core {
-  position: relative; width: 92px; height: 92px; flex: none; color: var(--signal);
-  display: grid; place-items: center; border-radius: 50%;
-  background: radial-gradient(circle at 38% 24%, #416581, #142a44 50%, #09111e 72%);
-  box-shadow: inset 0 0 0 1px currentColor, 0 6px 16px #020912aa;
-}
-.core::before, .core::after { content: ""; position: absolute; }
-.core::before { inset: -6px; border: 2px solid currentColor; border-radius: 50%; opacity: .25; }
-.core::after { width: 18px; height: 3px; top: 10px; background: currentColor; border-radius: 3px; box-shadow: 0 0 10px; }
-.visor { display: flex; align-items: center; justify-content: center; gap: 16px; width: 74px; height: 49px; border-radius: 45% 45% 50% 50%; background: linear-gradient(#122533,#020915); box-shadow: inset 0 2px 6px #020812, 0 1px 1px #587f9a; }
-.eye { width: 8px; height: 16px; border-radius: 10px; background: currentColor; box-shadow: 0 0 10px; }
-[data-state=idle] .eye { height: 3px; width: 13px; }
-[data-state=armed] .eye { height: 9px; }
-[data-state=listening] .core::before { animation: listen 1.7s ease-out infinite; }
-[data-state=thinking] .core::before, [data-state=working] .core::before { border-color: currentColor transparent; opacity: 1; animation: spin 1.8s linear infinite; }
-[data-state=thinking] .visor, [data-state=working] .visor { transform: translate(3px,-3px); }
-[data-state=speaking] .eye { transform: translateY(-5px); height: 11px; }
-[data-state=speaking] .visor::after { content: ""; position: absolute; margin-top: 22px; width: 14px; height: 8px; border-radius: 50%; background: currentColor; animation: speak .42s ease-in-out infinite alternate; }
-[data-state=paused] .eye { transform: rotate(24deg); height: 4px; width: 14px; }
-[data-state=paused] .eye + .eye { transform: rotate(-24deg); }
-[data-state=interrupted] .eye { border-radius: 1px; width: 6px; height: 19px; }
-[data-state=interrupted] .visor { gap: 6px; }
-@keyframes listen { from { transform: scale(.95); opacity: .95; } to { transform: scale(1.13); opacity: 0; } }
-@keyframes spin { to { transform: rotate(360deg); } }
-@keyframes speak { to { transform: scale(.7,.38); } }
+.bot { flex: none; width: 108px; height: 150px; color: var(--signal); overflow: visible; }
+.pilot { filter: drop-shadow(0 1px 1px #04041388); }
+.face { display: none; }
+[data-state=idle] .idle, [data-state=armed] .armed, [data-state=listening] .listening,
+[data-state=thinking] .thinking, [data-state=working] .thinking, [data-state=speaking] .speaking,
+[data-state=paused] .paused, [data-state=interrupted] .interrupted { display: inline; }
+[data-state=idle] .pilot { animation: float 3.6s steps(3) infinite; }
+[data-state=idle] .led { fill: #ff5959; }
+[data-state=armed] .armed { animation: blink 4s steps(1) infinite; }
+[data-state=listening] .head { transform: translateY(-1px); }
+[data-state=listening] .hand { transform: translate(2px,-4px); }
+[data-state=listening] .antenna { animation: perk 1.5s steps(1) infinite; }
+[data-state=listening] .led { animation: glint 1s steps(2) infinite; }
+:is([data-state=thinking], [data-state=working]) .thinking path { animation: dot 1.2s steps(2) infinite; }
+:is([data-state=thinking], [data-state=working]) .thinking path:nth-child(2) { animation-delay: .18s; }
+:is([data-state=thinking], [data-state=working]) .thinking path:nth-child(3) { animation-delay: .36s; }
+[data-state=interrupted] .head { animation: halt .4s steps(2) 1; }
+[data-state=paused] .head { transform: translateY(1px); }
+[data-state=paused] .led { animation: glint 2s steps(2) infinite; }
+[data-state=paused] .antenna { transform: translateY(1px); }
+@keyframes float { 50% { transform: translateY(-2px); } }
+@keyframes blink { 94% { opacity: .12; } 98% { opacity: 1; } }
+@keyframes perk { 40%, 75% { transform: translateX(1px); } 50%, 85% { transform: none; } }
+@keyframes glint { 50% { opacity: .35; } }
+@keyframes dot { 40% { transform: translateY(-2px); opacity: .5; } }
+@keyframes halt { 30% { transform: translateX(-2px); } 65% { transform: translateX(1px); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }

@@ -19,6 +19,7 @@ function renderStatus(status) {
   statusNode.textContent = label;
   if (!detailNode.dataset.custom) detailNode.textContent = detail;
   panel.dataset.state = status;
+  if (status !== 'speaking') stopMouth();
 }
 
 function renderDetail(detail) {
@@ -37,15 +38,43 @@ window.aris.onStatus(renderStatus);
 window.aris.onDetail(renderDetail);
 window.aris.onMessage(renderMessage);
 
-const mic = document.getElementById('mic');
-const cancel = document.getElementById('cancel');
+const avatar = document.getElementById('avatar');
 function renderMic(enabled) {
-  mic.disabled = false;
-  mic.textContent = enabled ? 'Turn mic off' : 'Enable microphone';
-  mic.setAttribute('aria-pressed', String(enabled));
-  cancel.disabled = !enabled;
+  avatar.setAttribute('aria-label', 'ARIS menu, microphone ' + (enabled ? 'on' : 'off'));
 }
 window.aris.onMic(renderMic);
 window.aris.mic('state').then(renderMic);
-mic.onclick = () => window.aris.mic(mic.getAttribute('aria-pressed') === 'true' ? 'off' : 'on').then(renderMic);
-cancel.onclick = () => window.aris.mic('cancel').then(renderMic);
+avatar.onclick = () => window.aris.mic('menu');
+avatar.oncontextmenu = event => {
+  event.preventDefault();
+  window.aris.mic('menu');
+};
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') window.aris.mic('cancel');
+});
+
+const mouth = document.getElementById('mouth');
+const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+let frame;
+function stopMouth() {
+  cancelAnimationFrame(frame);
+  mouth.setAttribute('height', '1');
+  mouth.setAttribute('y', '20');
+}
+reduced.addEventListener('change', stopMouth);
+window.aris.onPlayback(levels => {
+  stopMouth();
+  if (reduced.matches || !levels.length || panel.dataset.state !== 'speaking') return;
+  const start = performance.now();
+  function draw() {
+    const index = Math.floor((performance.now() - start) / 60);
+    if (index >= levels.length || panel.dataset.state !== 'speaking') return stopMouth();
+    const height = levels[index] + 1;
+    if (Number(mouth.getAttribute('height')) !== height) {
+      mouth.setAttribute('height', String(height));
+      mouth.setAttribute('y', height > 2 ? '19' : '20');
+    }
+    frame = requestAnimationFrame(draw);
+  }
+  draw();
+});

@@ -394,6 +394,14 @@ def process_audio():
         send("error", message="Speech recognition stopped after an audio error: " + type(exc).__name__ + ": " + str(exc)[:240])
 
 
+def speech_levels(samples, sample_rate):
+    """Quantize synthesized output in 60 ms windows. Never expose raw PCM."""
+    step = max(1, round(sample_rate * 0.060))
+    return [int(np.searchsorted([220, 1100, 2600], np.sqrt(np.mean(
+        samples[i:i+step].astype(np.float32) ** 2))))
+        for i in range(0, len(samples), step)]
+
+
 def speak_text(text):
     output_device = resolve_device_id(selected_output_device_id, "outputs") if selected_output_device_id else None
     script_path = Path(__file__).resolve().with_name("synthesize.ps1")
@@ -423,7 +431,11 @@ def speak_text(text):
             samples = np.frombuffer(audio.readframes(audio.getnframes()), dtype=np.int16)
             if channels > 1:
                 samples = samples.reshape((-1, channels))
-            sd.play(samples, samplerate=sample_rate, device=output_device, blocking=True)
+            send("playback", levels=speech_levels(samples, sample_rate))
+            try:
+                sd.play(samples, samplerate=sample_rate, device=output_device, blocking=True)
+            finally:
+                send("playback", levels=[])
 
 
 def main():

@@ -5,7 +5,7 @@
 - Windows 10/11 x64.
 - Node.js LTS and npm.
 - Python 3.11 or later.
-- Windows microphone access enabled for desktop apps. ARIS starts with its microphone disarmed; it opens the selected input only after you enable “Microphone wake word” from the notification-area tray menu.
+- Windows microphone access enabled for desktop apps. ARIS starts with its microphone disarmed; it opens the selected input only after you enable “Enable microphone” from the notification-area tray menu.
 - Ollama for local language-model replies; `qwen3:8b` is the default model.
 - The project pins its desktop runtime in `package.json`; run `npm ci` from the repository root.
 
@@ -23,7 +23,7 @@ Run `powershell -NoProfile -File scripts/setup_voice.ps1`. It installs pinned Py
 
 ARIS uses Vosk for offline speech recognition, Windows System.Speech for offline speech output, and only the local Ollama API at `127.0.0.1:11434` for replies. It sends no microphone audio to a cloud speech service and stores no transcript history in this section. If `qwen3:8b` is absent, run `ollama pull qwen3:8b`.
 
-Open “Audio Settings…” from the tray to detect microphones/speakers and Windows defaults, choose ARIS-specific routes (device host and native rate are shown), enable or disable voice-driven switching, or open Windows microphone privacy controls. Detection and format probing do not open the microphone. When wake listening starts, ARIS selects a sample rate accepted by the chosen input device. From the tray menu, turn on “Microphone wake word”; ARIS then listens locally for “Iris” or “Hey Iris.” Turn the same tray item off to close the microphone stream. Listening is always off after app startup, including Windows startup. After the wake acknowledgment or first recognized command, ARIS enters conversation mode and accepts follow-up requests without repeating the wake word. Audio Settings lets you choose a 10, 15, or 20-second silence timeout. Once that much silence is detected, ARIS returns to wake-word standby. While ARIS processes a request or speaks, microphone capture pauses and resumes afterward if wake listening remains enabled.
+Open “Audio Settings…” from the tray to detect microphones/speakers and Windows defaults, choose ARIS-specific routes (device host and native rate are shown), enable or disable voice-driven switching, or open Windows microphone privacy controls. Detection and format probing do not open the microphone. When wake listening starts, ARIS selects a sample rate accepted by the chosen input device. From the tray menu, turn on “Enable microphone”; ARIS then listens locally for “Iris” or “Hey Iris.” Choose “Turn microphone off” to close the microphone stream. Listening is always off after app startup, including Windows startup. After the wake acknowledgment or first recognized command, ARIS enters conversation mode and accepts follow-up requests without repeating the wake word. Audio Settings lets you choose a 10, 15, or 20-second silence timeout. Once that much silence is detected, ARIS returns to wake-word standby. While ARIS processes a request or speaks, microphone capture pauses and resumes afterward if wake listening remains enabled.
 
 Press `Ctrl+Alt+Shift+X` to cancel a request or stop speech. There is no push-to-talk hotkey. With voice switching enabled, say “switch ARIS microphone to <listed device name>” or “switch ARIS output to <listed device name>”. Say “switch ARIS microphone to default” or “switch ARIS output to default” to return to the Windows default.
 
@@ -37,7 +37,7 @@ Run `npm run test:tools` for local action and preference tests. After setup, `np
 
 Speech output uses a short-lived Windows PowerShell process with System.Speech for each utterance. The WAV is synthesized before the audio device is opened for playback, and errors are recorded in the debug log. The output route is applied during playback.
 
-The app is designed to stay in the notification area when its window is closed. Use the tray menu to show the overlay or exit. The overlay provides Enable microphone, Turn mic off and Cancel turn controls. Startup at login is opt-in. Toggle “Start ARIS with Windows” from the tray menu. Startup registration is per-user; development runs do not register themselves.
+The app is designed to stay in the notification area when its window is closed. Use the tray menu to show the overlay or exit. Click or right-click the robot, or press Enter or Space while focused, for the same menu with microphone controls, Cancel turn and Audio settings. Startup at login is opt-in. Toggle “Start ARIS with Windows” from the tray menu. Startup registration is per-user; development runs do not register themselves.
 
 ## Build a Windows installer
 

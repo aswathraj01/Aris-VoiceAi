@@ -10,18 +10,72 @@
   </head>
   <body>
     <main class="panel" aria-label="ARIS assistant status">
-      <div class="core" aria-hidden="true">
-        <div class="visor"><span class="eye"></span><span class="eye"></span></div>
-      </div>
-      <div class="copy">
-        <div class="brand">ARIS <span class="version">LOCAL</span></div>
-        <div id="status" role="status" class="status">Starting…</div>
-        <div id="detail" aria-live="polite" class="detail">Preparing voice service</div>
-        <div id="message" aria-live="polite" class="message"></div>
-        <div class="controls">
-          <button id="mic" disabled>Enable microphone</button>
-          <button id="cancel" disabled>Cancel turn</button>
-        </div>
+      <button id="avatar" aria-label="ARIS menu" aria-haspopup="menu" aria-describedby="status detail">
+      <svg class="bot" viewBox="0 0 36 50" shape-rendering="crispEdges" aria-hidden="true" focusable="false">
+        <path class="shadow" fill="#080c24" opacity=".48" d="M11 47h14v1h3v1h-3v1H11v-1H8v-1h3z"/>
+        <g class="pilot">
+          <!-- Boots and short articulated legs -->
+          <path fill="#0b0c1b" d="M11 34h6v10H8v-4h2v-1h1zm8 0h6v5h1v1h2v4h-9z"/>
+          <path fill="#565577" d="M12 37h3v3h-3zm9 0h3v3h-3zM9 41h6v1H9zm12 0h6v1h-6z"/>
+          <path fill="#bdc0dc" d="M10 41h2v1h-2zm14 0h2v1h-2z"/>
+          <g id="arm">
+            <path fill="#0b0c1b" d="M9 29h4v6h-2v3H6v-6h1v-2h2z"/>
+            <path fill="#474561" d="M9 31h2v3H9v2H7v-3h2z"/>
+            <path fill="#9496b6" d="M8 32h1v2H8z"/>
+          </g>
+          <g class="hand"><use href="#arm" transform="translate(36 0) scale(-1 1)"/></g>
+          <path fill="#0b0c1b" d="M11 26h14v10h-2v2H13v-2h-2z"/>
+          <path fill="#33314b" d="M12 30h11v5H13v-1h-1z"/>
+          <path fill="#686785" d="M12 30h2v4h-2zm2 5h8v1h-8z"/>
+          <path fill="#080b1b" d="M15 30h6v5h-6z"/>
+          <path fill="currentColor" d="M16 31h1v1h2v-1h1v2h-1v1h-2v-1h-1z"/>
+          <!-- Windblown scarf -->
+          <path class="tail" fill="#d33846" d="M14 27v3H9v-1H6v-1H2v-1h2v-1H3v-1h5v1h3v1z"/>
+          <path fill="#9d2743" d="M11 26h14v4H11z"/>
+          <path fill="#ff6361" d="M10 27h14v2H10z"/>
+          <path fill="#ffb673" d="M11 27h4v1h-4z"/>
+          <g class="head">
+            <g class="antenna">
+              <path fill="#111327" d="M17 10V5h2V3h3V2h5v1h2v4h-2V5h-2V4h-2v1h-2v2h-1v3z"/>
+              <path fill="#8684a6" d="M18 8V5h1v3zm4-6h4v1h-4z"/>
+              <path fill="#120f24" d="M26 5h5v5h-5z"/>
+              <path class="led" fill="currentColor" d="M27 6h3v3h-3z"/>
+              <path fill="white" d="M27 6h1v1h-1z"/>
+            </g>
+            <path fill="#0b0b1a" d="M14 8h8v3h-8zM4 14h28v10H4z"/>
+            <path fill="#656580" d="M3 16h3v6H3zm27 0h3v6h-3z"/>
+            <path fill="#0c0c1c" d="M8 10h20v1h2v2h1v12h-1v1h-2v2H8v-1H6v-2H5V13h1v-2h2z"/>
+            <path fill="#393752" d="M8 11h20v1h1v2h1v10h-2v2H8v-1H6V14h1v-2h1z"/>
+            <path fill="#737392" d="M8 11h19v1H9v1H8v2H6v-2h1v-1h1zM7 24h2v1H7z"/>
+            <path fill="#c5c5d7" d="M9 11h7v1H9zm-2 2h1v1H7z"/>
+            <path fill="#1e2038" d="M8 25h20v1H8zm20-10h2v9h-2z"/>
+            <path fill="#060917" d="M10 13h16v1h2v9h-1v1H9v-1H8v-9h2z"/>
+            <path fill="#141831" d="M10 14h15v1H10zM9 15h2v1H9z"/>
+            <path fill="#a9a7c0" d="M23 25h2v1h-2zm3 0h1v1h-1z"/>
+            <g fill="currentColor" class="display">
+              <!-- ARIS in hand-pixeled 3 by 5 type -->
+              <path class="face idle" fill="#ff514e" fill-rule="evenodd" d="M10 21v-4h1v-1h1v1h1v4h-1v-2h-1v2zm1-4v1h1v-1zM14 16h3v3h-1v1h1v1h-1v-1h-1v1h-1zm1 1v1h1v-1zM18 16h3v1h-1v3h1v1h-3v-1h1v-3h-1zM22 16h4v1h-3v1h3v3h-4v-1h3v-1h-3z"/>
+              <path class="face armed" d="M12 18h4v2h-4zm8 0h4v2h-4z"/>
+              <g class="face listening">
+                <path d="M12 16h3v5h-3zm9 0h3v5h-3zM16 21h1v1h2v-1h1v1h-1v1h-2v-1h-1z"/>
+                <path fill="#fff" d="M12 16h1v2h-1zm9 0h1v2h-1z"/>
+              </g>
+              <g class="face thinking"><path d="M11 18h3v3h-3z"/><path d="M17 18h3v3h-3z"/><path d="M23 18h3v3h-3z"/></g>
+              <g class="face speaking">
+                <path d="M11 17h1v-1h3v1h1v1h-1v-1h-3v1h-1zm9 0h1v-1h3v1h1v1h-1v-1h-3v1h-1z"/>
+                <rect id="mouth" x="15" y="20" width="6" height="1"/>
+              </g>
+              <path class="face interrupted" d="M14 16h3v6h-3zm6 0h3v6h-3z"/>
+              <path class="face paused" d="M11 16h2v1h1v1h-1v1h-2v-1h1v-1h-1zm14 0h-2v1h-1v1h1v1h2v-1h-1v-1h1zM15 22v-1h1v-1h4v1h1v1h-1v-1h-4v1z"/>
+            </g>
+          </g>
+        </g>
+      </svg>
+      </button>
+      <div class="sr-only">
+        <div id="status" role="status"></div>
+        <div id="detail" aria-live="polite"></div>
+        <div id="message" aria-live="polite"></div>
       </div>
     </main>
   </body>

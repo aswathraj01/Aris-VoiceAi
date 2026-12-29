@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('aris', Object.freeze({
   onMic: callback => subscribe('aris:mic', callback),
   getStatus: () => ipcRenderer.invoke('aris:get-status'),
   getDetail: () => ipcRenderer.invoke('aris:get-detail'),
+  onPlayback: callback => subscribe('aris:playback', callback),
   onStatus: (callback) => subscribe('aris:status', callback),
   onDetail: (callback) => subscribe('aris:detail', callback),
   onMessage: (callback) => subscribe('aris:message', callback),

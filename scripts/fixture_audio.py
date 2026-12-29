@@ -49,6 +49,9 @@ def play(samples, **kwargs):
     assert abs(samples.astype("int32")).max() > 100
     with (root / "speech.txt").open("a") as log:
         print(samples.size, file=log)
+    # Preserve the playback interval for animation checks without a device.
+    if not (root / "hold").exists():
+        time.sleep(len(samples) / kwargs["samplerate"])
     if (root / "hold").exists():
         (root / "playing").touch()
         time.sleep(30)

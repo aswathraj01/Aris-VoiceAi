@@ -84,46 +84,94 @@ async function run() {
     }, host);
     const waitState = state => page.locator('[data-state="' + state + '"]').waitFor({ timeout: 25000 });
     await waitState('idle');
-    assert.equal(await page.locator('#mic').getAttribute('aria-pressed'), 'false');
+    const avatar = page.locator('#avatar');
+    assert.match(await avatar.getAttribute('aria-label'), /microphone off/);
+    // Keep the native popup out of the user's way. Exercise the real
+    // Electron menu template, sender check and callbacks in the test copy.
+    await app.evaluate(({ Menu }) => {
+      Menu.prototype.popup = function () { globalThis.testMenu = this; };
+    });
+    async function menuAction(id) {
+      for (let attempt = 0; attempt < 50; attempt++) {
+        if (await app.evaluate(() => Boolean(globalThis.testMenu))) break;
+        await sleep(20);
+      }
+      const result = await app.evaluate((_, key) => {
+        const menu = globalThis.testMenu;
+        globalThis.testMenu = null;
+        if (!menu || !['mic', 'cancel', 'settings', 'quit'].every(k => menu.getMenuItemById(k))) return false;
+        const item = menu.getMenuItemById(key);
+        if (!item.enabled) return false;
+        item.click();
+        return true;
+      }, id);
+      assert(result, 'Missing menu or disabled item: ' + id);
+    }
     async function checkAvatar(state) {
       await waitState(state);
-      assert.equal(await page.locator('.visor .eye').count(), 2);
+      const visible = await page.locator('.face:visible').evaluateAll(faces => faces.map(f => f.getAttribute('class')));
+      assert.deepEqual(visible, ['face ' + state]);
+      if (state !== 'speaking') assert.equal(await page.locator('#mouth').getAttribute('height'), '1');
+      if (process.argv.includes('--capture') && ['idle', 'armed', 'paused', 'thinking', 'interrupted'].includes(state)) {
+        await page.screenshot({ path: 'docs/aris-' + state + '.png', omitBackground: true });
+      }
       const info = await page.locator('.panel').evaluate(el => ({
         transparent: getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0)' &&
           getComputedStyle(el).backgroundImage === 'none' && getComputedStyle(el).borderWidth === '0px',
         name: el.querySelector('[role=status]').textContent,
+        characterOnly: el.clientWidth === 124 && el.clientHeight === 166 &&
+          el.querySelectorAll('button').length === 1 && el.querySelector('button').innerText === '' &&
+          getComputedStyle(el.querySelector('button')).backgroundColor === 'rgba(0, 0, 0, 0)' &&
+          getComputedStyle(el.querySelector('.sr-only')).clipPath === 'inset(50%)',
         fits: el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth
       }));
-      assert(info.transparent && info.name && info.fits, JSON.stringify(info));
+      assert(info.characterOnly && info.transparent && info.name && info.fits, JSON.stringify(info));
       console.log('Avatar:', state, info.name);
     }
     await checkAvatar('idle');
     await page.evaluate(() => {
       window.historyForTest = [];
+      window.mouthFrames = [];
+      const mouth = document.getElementById('mouth');
+      new MutationObserver(() => window.mouthFrames.push(mouth.getAttribute('height')))
+        .observe(mouth, { attributes: true, attributeFilter: ['height'] });
       for (const event of ['onStatus', 'onDetail', 'onMessage']) {
         window.aris[event](value => window.historyForTest.push(value));
       }
     });
     fs.writeFileSync(path.join(dir, 'fail-once'), '');
     await page.keyboard.press('Tab');
-    assert(await page.locator('#mic').evaluate(el => document.activeElement === el));
+    assert(await avatar.evaluate(el => document.activeElement === el));
     await page.keyboard.press('Enter');
+    assert.match(await avatar.getAttribute('aria-label'), /microphone off/);
+    await menuAction('mic');
     await checkAvatar('paused');
     assert.match(await page.locator('#detail').innerText(), /Microphone could not start/);
-    await page.locator('#mic').click();
+    await avatar.click({ button: 'right' });
+    await menuAction('mic');
     await checkAvatar('armed');
+    await page.waitForFunction(() => Number(document.getElementById('mouth').getAttribute('height')) > 1);
     await checkAvatar('listening');
     if (process.argv.includes('--capture')) {
       await page.mouse.click(4, 4);
       await page.screenshot({ path: 'docs/aris-listening.png', omitBackground: true });
     }
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    assert.equal(await page.locator('.core').evaluate(el => getComputedStyle(el, '::before').animationName), 'none');
+    assert.equal(await page.locator('.bot').evaluate(el => el.getAnimations({ subtree: true }).length), 0);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await checkAvatar('thinking');
     await page.waitForFunction(() => window.historyForTest.some(x => /thinking locally with/i.test(x)));
-    await page.waitForFunction(() => window.historyForTest.filter(x => x === 'listening').length > 1, null, { timeout: 130000 });
+    await page.evaluate(() => { window.mouthFrames = []; });
+    await page.waitForFunction(() => Number(document.getElementById('mouth').getAttribute('height')) >= 3,
+      null, { timeout: 130000 });
+    if (process.argv.includes('--capture')) {
+      await page.screenshot({ path: 'docs/aris-speaking.png', omitBackground: true });
+    }
+    await page.waitForFunction(() => window.historyForTest.filter(x => x === 'listening').length > 1);
     await waitState('listening');
+    const mouthHeights = await page.evaluate(() => [...new Set(window.mouthFrames)]);
+    assert(mouthHeights.length >= 3, 'Expected variable SAPI volume');
+    console.log('Playback mouth heights', mouthHeights);
     const history = await page.evaluate(() => window.historyForTest);
     console.log(history);
     assert(history.some(x => /\b(4|four)\b/i.test(x)), 'Expected a correct spoken answer');
@@ -137,17 +185,24 @@ async function run() {
     await waitState('armed');
     execFileSync('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File',
       path.join(voice, 'synthesize.ps1'), path.join(dir, 'wake.wav'), 'Hey Iris'], { windowsHide: true });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.evaluate(() => { window.mouthFrames = []; });
     fs.writeFileSync(path.join(dir, 'hold'), '');
-    await page.locator('#cancel').click();
+    await avatar.click();
+    await menuAction('cancel');
     await checkAvatar('speaking');
     for (let i = 0; i < 100 && !fs.existsSync(path.join(dir, 'playing')); i++) await sleep(100);
     assert(fs.existsSync(path.join(dir, 'playing')));
-    await page.locator('#cancel').press('Space');
+    await sleep(500);
+    assert(await page.evaluate(() => window.mouthFrames.every(n => n === '1')));
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.keyboard.press('Escape');
     await checkAvatar('interrupted');
     await waitState('armed');
-    await page.locator('#mic').click();
+    await avatar.click({ button: 'right' });
+    await menuAction('mic');
     await waitState('idle');
-    assert.equal(await page.locator('#mic').getAttribute('aria-pressed'), 'false');
+    assert.match(await avatar.getAttribute('aria-label'), /microphone off/);
     const destinations = await app.evaluate(() => globalThis.testDestinations);
     assert.deepEqual(destinations, ['http://' + host + '/api/tags', 'http://' + host + '/api/chat']);
     assert.deepEqual(rendererRequests, []);

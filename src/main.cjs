@@ -182,6 +182,12 @@ function stopWorker() {
 
 function handleWorkerMessage(event) {
   if (!event || typeof event.type !== 'string') return;
+  if (event.type === 'playback') {
+    if (Array.isArray(event.levels) && event.levels.every(n => Number.isInteger(n) && n >= 0 && n <= 3)) {
+      publish('aris:playback', event.levels);
+    }
+    return;
+  }
   logEvent(event.type === 'error' ? 'error' : 'info', 'voice-worker', event.type, event.type === 'error' ? { detail: String(event.message || '').slice(0, 500) } : event.type === 'armed' ? { sampleRate: event.sampleRate } : {});
   if (event.type === 'ready') {
     voiceReady = true;
@@ -576,17 +582,22 @@ function showOrHideOverlay() {
 function updateTrayMenu() {
   if (!tray) return;
   tray.setToolTip(wakeWordEnabled ? 'ARIS — wake word on' : 'ARIS — microphone off');
-  tray.setContextMenu(Menu.buildFromTemplate([
-    { label: showOverlay ? 'Hide status overlay' : 'Show status overlay', click: showOrHideOverlay },
+  tray.setContextMenu(assistantMenu());
+}
+
+function assistantMenu() {
+  return Menu.buildFromTemplate([
+    { label: showOverlay ? 'Hide ARIS' : 'Show ARIS', click: showOrHideOverlay },
+    ...(status === 'paused' ? [{ label: detail.slice(0, 140), enabled: false }] : []),
     { label: (OFFLINE ? 'Offline: ' : 'Status: ') + status, enabled: false },
     { type: 'separator' },
-    { label: 'Microphone wake word', type: 'checkbox', checked: wakeWordEnabled, click: toggleWakeWord },
-    { label: 'Audio Settings…', click: openAudioSettings },
+    { id: 'mic', label: wakeWordEnabled ? 'Turn microphone off' : 'Enable microphone', click: toggleWakeWord },
+    { id: 'cancel', label: 'Cancel turn', enabled: wakeWordEnabled, click: cancelCurrentTurn },
+    { id: 'settings', label: 'Audio settings', click: openAudioSettings },
     { label: DEBUG_MODE ? 'Debug Console…' : 'Open Debug Log', click: DEBUG_MODE ? showDebugConsole : () => void shell.openPath(debugLogPath()) },
     { label: OFFLINE ? 'Voice setup requires online mode' : 'Set up offline voice', enabled: !OFFLINE, click: launchVoiceSetup },
     { label: 'Open saved preferences', click: openPreferencesFile },
     { label: 'Open local action log', click: openActionLog },
-    { label: 'Cancel: Ctrl+Alt+Shift+X', enabled: false },
     { type: 'separator' },
     {
       label: app.isPackaged ? 'Start ARIS with Windows' : 'Start with Windows (available in installed build)',
@@ -601,8 +612,8 @@ function updateTrayMenu() {
       }
     },
     { type: 'separator' },
-    { label: 'Quit ARIS', click: () => { quitting = true; app.quit(); } }
-  ]));
+    { id: 'quit', label: 'Quit ARIS', click: () => { quitting = true; app.quit(); } }
+  ]);
 }
 
 function launchVoiceSetup() {
@@ -651,7 +662,7 @@ function createTray() {
 
 function createOverlay() {
   overlay = new BrowserWindow({
-    width: 470,
+    width: 124,
     height: 166,
     show: false,
     frame: false,
@@ -699,7 +710,7 @@ function registerShortcuts() {
   globalShortcut.register(OVERLAY_HOTKEY, showOrHideOverlay);
   const cancelRegistered = globalShortcut.register(CANCEL_HOTKEY, cancelCurrentTurn);
   if (!cancelRegistered) {
-    setDetail('Cancel shortcut in use. Use Cancel turn on this panel.');
+    setDetail('Cancel shortcut in use. Use Cancel turn in the ARIS menu.');
   }
 }
 
@@ -869,7 +880,7 @@ ipcMain.handle('aris:mic', (event, action) => {
     throw new Error('Microphone controls require the status window.');
   }
   if (action === 'cancel') cancelCurrentTurn();
-  if ((action === 'on' && !wakeWordEnabled) || (action === 'off' && wakeWordEnabled)) toggleWakeWord();
+  if (action === 'menu') assistantMenu().popup({ window: overlay });
   return wakeWordEnabled;
 });
 ipcMain.handle('aris:get-status', () => status);

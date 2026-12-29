@@ -2,9 +2,11 @@
 
 **Local speech recognition, local replies and Windows speech output.** ARIS lives in the notification area. You decide when it can listen.
 
-![ARIS listening in the Windows overlay, with microphone and cancel controls](docs/aris-listening.png)
+| Mic off | Wake standby | Listening | Thinking | Speaking | Interrupted | Error |
+|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| ![idle](docs/aris-idle.png) | ![armed](docs/aris-armed.png) | ![listening](docs/aris-listening.png) | ![thinking](docs/aris-thinking.png) | ![speaking](docs/aris-speaking.png) | ![interrupted](docs/aris-interrupted.png) | ![paused](docs/aris-paused.png) |
 
-The borderless avatar floats on your desktop and follows the voice worker and request state. Closed eyes mean the microphone is off. A mint ring marks active listening, a violet arc marks processing and a cyan mouth marks speech. Amber pause bars acknowledge an interruption. A red expression accompanies a recoverable error. Text labels, keyboard controls and reduced motion are supported. The animation indicates state, not audio amplitude.
+Only the pixel robot floats on your desktop. Its face follows the current voice state. The mouth follows the synthesized speech level in 60 ms intervals. Reduced motion keeps expressions static, and a screen reader can announce state changes. The blue glow marks keyboard focus.
 
 ## Start on Windows 10 or 11 x64
 
@@ -32,10 +34,10 @@ npm run offline
 
 The equivalent executable switch is `ARIS.exe --offline`. This mode disables browser commands and the download-based setup action. Quit any running instance before switching modes. No API key is needed. ARIS uses loopback HTTP for model requests. When ARIS starts Ollama it sets `OLLAMA_NO_CLOUD=true`. For a separately managed Ollama instance, configure that setting on its server before starting it.
 
-1. Select **Enable microphone** on the overlay or **Microphone wake word** in the tray. Startup is always disarmed.
+1. Click or right-click the robot, or press Enter or Space when focused. Choose **Enable microphone** from this menu or the Windows tray. The microphone stays off at launch and when you open the menu.
 2. Say **“Hey A.R.I.S.”** (speak the four initials) or **“Hey Iris”**, wait for “Mm-hmm,” then ask **“What is two plus two?”** You can also try one utterance, such as “Hey Iris, what is two plus two?”
 3. Ask a follow-up before the silence timeout. Choose 10, 15 or 20 seconds in **Audio Settings**.
-4. **Cancel turn** or **Ctrl+Alt+Shift+X** interrupts the turn and returns to wake mode. **Turn mic off** closes the worker and stops listening. **Ctrl+Alt+Shift+A** toggles the overlay.
+4. **Cancel turn** or **Ctrl+Alt+Shift+X** interrupts the turn and returns to wake mode. **Turn microphone off** closes the worker and stops listening. **Ctrl+Alt+Shift+A** toggles the overlay. Hiding the avatar leaves the microphone setting unchanged. Open the menu for **Audio settings** or **Quit ARIS**.
 
 The unrestricted recognizer must independently confirm the wake phrase. The English Windows voice rendered “Hey ARIS” like “Harris” in testing. That ambiguous match stays blocked. Spelled initials require a greeting and a complete independent spelling. They wake ARIS without dispatching a command. Performance varies by accent and microphone.
 
@@ -59,7 +61,7 @@ python -B scripts/test_voice_worker.py
 npm run test:ui
 ```
 
-The UI test launches Electron in offline mode with a disposable profile, synthetic audio and a private loopback Ollama server. It checks real recognition, inference, non-silent speech synthesis, error recovery, timeout, cancellation and microphone controls. It checks the main process fetch destinations and fails on any overlay HTTP request during the turn. It never opens a physical audio device. Add `-- --capture` to refresh the screenshot.
+The UI test launches Electron in offline mode with a disposable profile, synthetic audio and a private loopback Ollama server. It checks real recognition, inference, non-silent speech synthesis, error recovery, timeout, cancellation and microphone controls. It checks the main process fetch destinations and fails on any overlay HTTP request during the turn. It never opens a physical audio device. Add `-- --capture` to refresh all seven screenshots. The harness intercepts the menu popup and invokes its real callbacks. Physical playback latency and Windows menu navigation require manual checks.
 
 **Candidate status** · See the [acceptance checklist](docs/ACCEPTANCE.md) for evidence and remaining checks. Run `npm run candidate:win` with NSIS 3 installed to compile and verify an unsigned per-user installer. See the [Windows build guide](docs/WINDOWS_BUILD.md) for signing and validation. No distribution license has been selected.
 
