@@ -24,7 +24,7 @@ model = Model(str(model_path))
 worker.model = model
 
 fixtures = [
-    ("Hey Iris", True), ("Iris", True),
+    ("Hey Iris", True), ("Iris", True), ("Iris is a flower", False),
     ("Hey A.R.I.S.", True if "en-us" in model_path.name else None),
     ("A R I S", False), ("Hey A R I", False), ("They are eyes", False),
     ("Hey ARIS", None), ("Hey Aries", False), ("Hey Iris, open Chrome", True if "en-us" in model_path.name else None),

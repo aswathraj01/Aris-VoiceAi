@@ -279,7 +279,7 @@ def wake_tail(text):
     names = {"aris", "iris"}
     if len(words) >= 2 and words[0] == "hey" and words[1] in names:
         return " ".join(words[2:])
-    if words and words[0] in names:
+    if len(words) == 1 and words[0] in names:
         return " ".join(words[1:])
     return None
 

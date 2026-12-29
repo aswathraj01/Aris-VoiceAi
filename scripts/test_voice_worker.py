@@ -31,6 +31,13 @@ class VoiceTests(unittest.TestCase):
         self.assertEqual(worker.wake_tail("hey aris open chrome"), "open chrome")
         self.assertEqual(worker.wake_tail("iris"), "")
 
+    def test_bare_name_cannot_dispatch_a_command_or_wake_on_a_sentence(self):
+        for grammar in ("iris", "hey iris", "hey iris [unk]"):
+            for speech in ("iris is a flower", "aris open chrome", "iris stop"):
+                self.assertIsNone(worker.confirm_wake(grammar, speech))
+        self.assertEqual(worker.confirm_wake("iris", "iris"), "")
+        self.assertEqual(worker.confirm_wake("hey iris [unk]", "hey iris stop"), "stop")
+
     def test_candidate_requires_exact_grammar(self):
         for phrase in ("iris", "hey aris", "[unk] hey iris", "hey iris [unk]"):
             self.assertTrue(worker.wake_candidate(phrase), phrase)
