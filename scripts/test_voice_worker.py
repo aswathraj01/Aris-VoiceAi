@@ -37,6 +37,20 @@ class VoiceTests(unittest.TestCase):
         for phrase in ("[unk]", "[unk] [unk] iris", "hey irish", "iris [unk]", "hey iris open chrome"):
             self.assertFalse(worker.wake_candidate(phrase), phrase)
 
+    def test_spelled_name_requires_greeting_and_never_dispatches_a_command(self):
+        for full in ("hey a r i s", "a a r i s"):
+            self.assertEqual(worker.confirm_wake("hey iris", full), "")
+            self.assertIsNone(worker.confirm_wake("iris", full))
+            self.assertIsNone(worker.confirm_wake("hey iris", full + " open chrome"))
+        for full in ("harris", "hey harris", "a r i s", "hey or i guess", "hey there's", "hey a r i"):
+            self.assertIsNone(worker.confirm_wake("hey iris", full))
+
+    def test_merged_initial_requires_separate_acoustic_confirmation(self):
+        for result, expected in ((False, None), (True, "")):
+            with patch.object(worker, "confirms_initials", return_value=result):
+                self.assertEqual(worker.confirm_wake("hey iris", "hey r i s", [b"fixture"]), expected)
+                self.assertIsNone(worker.confirm_wake("hey iris", "hey r i s open chrome", [b"fixture"]))
+
     def test_full_recognizer_rejects_homophones_and_unknown(self):
         for phrase in ("harris", "hey harris", "hey there", "irish coffee", "hey aries", "[unk] iris", "hey iris [unk] open chrome"):
             self.assertIsNone(worker.wake_tail(phrase), phrase)

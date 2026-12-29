@@ -25,6 +25,8 @@ worker.model = model
 
 fixtures = [
     ("Hey Iris", True), ("Iris", True),
+    ("Hey A.R.I.S.", True if "en-us" in model_path.name else None),
+    ("A R I S", False), ("Hey A R I", False), ("They are eyes", False),
     ("Hey ARIS", None), ("Hey Aries", False), ("Hey Iris, open Chrome", True if "en-us" in model_path.name else None),
     ("Harris", False), ("Hey Harris", False), ("Hey there", False), ("Hey there's", False),
     ("here is the answer", False), ("Irish coffee", False), ("open Chrome", False),
@@ -74,26 +76,53 @@ def check_worker(blocks, rate):
                 return finish.call_args.args[0] if finish.called else True
     return False
 
+def system_speech_cases(folder):
+    if "en-us" not in model_path.name:
+        return []
+    failed = []
+    for phrase, expected in (("Hey A.R.I.S.", True), ("Hey R.I.S.", False), ("Hey ARIS", None),
+                             ("Hey, ARIS", None), ("Harris", False), ("Hey Harris", False),
+                             ("Hey, Eris", False), ("Hey, Aries", False)):
+        wav_path = Path(folder) / "system.wav"
+        subprocess.run(["powershell.exe", "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass",
+                        "-File", str(root / "voice" / "synthesize.ps1"), str(wav_path), phrase],
+                       check=True, timeout=30)
+        with wave.open(str(wav_path), "rb") as wav:
+            assert wav.getnchannels() == 1 and wav.getsampwidth() == 2
+            src = wav.getframerate()
+            pcm = np.frombuffer(wav.readframes(wav.getnframes()), dtype=np.int16)
+        for rate in sorted({16000, src, 48000}):
+            worker.active_sample_rate = rate
+            blocks = blocks_for(pcm, src, rate)
+            result = check_worker(blocks, rate)
+            print("System.Speech", phrase, rate, result, flush=True)
+            if expected is not None and result is not expected:
+                failed.append((phrase, rate))
+    return failed
+
+
 failures = []
 with tempfile.TemporaryDirectory(prefix="aris-wake-check-") as folder:
     for phrase, expected in fixtures:
         src_rate, pcm = synthesize(phrase, folder)
-        for rate in sorted({src_rate, 48000}):
+        for rate in sorted({16000, src_rate, 48000}):
             worker.active_sample_rate = rate
             blocks = blocks_for(pcm, src_rate, rate)
             grammar = recognize(blocks, rate, worker.WAKE_GRAMMAR)
             full = " ".join(recognize(blocks, rate))
-            candidate = any(worker.wake_candidate(s) for s in grammar)
-            accepted = candidate and worker.wake_tail(full) is not None
+            accepted = any(worker.confirm_wake(s, full, blocks) is not None for s in grammar)
             endpoint_accepted = check_worker(blocks, rate)
             print(json.dumps({"phrase": phrase, "rate": rate, "grammar": grammar, "full": full, "accepted": accepted, "worker_accepted": endpoint_accepted}), flush=True)
             if expected is not None and (accepted != expected or bool(endpoint_accepted) != expected):
                 failures.append((phrase, rate))
             if phrase == "Hey Iris, open Chrome" and expected and endpoint_accepted != "open chrome":
                 failures.append(("command tail", rate))
-            if phrase == "open Chrome":
+            # The new 16 kHz case evaluates wake rejection only. Vosk
+            # sometimes decodes the separate command as "open crow" there.
+            if phrase == "open Chrome" and rate in {src_rate, 48000}:
                 if full != "open chrome":
                     failures.append(("separate command", rate))
+    failures.extend(system_speech_cases(folder))
 if failures:
     raise SystemExit("Wake/command fixture failures: " + repr(failures))
 print("Synthetic wake and separate command checks passed. Live microphone/speaker not tested.")

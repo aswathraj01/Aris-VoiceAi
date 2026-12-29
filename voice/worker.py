@@ -284,6 +284,35 @@ def wake_tail(text):
     return None
 
 
+def confirms_initials(blocks):
+    # A separate decoder must hear the A even if the unrestricted decoder
+    # merged it with "hey". Include the shorter spelling as a competitor.
+    grammar = json.dumps(["hey a r i s", "hey r i s", "hey iris", "hey harris", "[unk]"])
+    decoder = KaldiRecognizer(model, active_sample_rate, grammar)
+    segments = []
+    for block in blocks:
+        if decoder.AcceptWaveform(block):
+            segments.append(json.loads(decoder.Result()).get("text", ""))
+    segments.append(json.loads(decoder.FinalResult()).get("text", ""))
+    return " ".join(part for part in segments if part) == "hey a r i s"
+
+
+def confirm_wake(candidate, transcript, blocks=None):
+    """Only an independently recognized, complete spelling may wake by initials."""
+    grammar = " ".join(candidate.lower().split())
+    full = " ".join(transcript.lower().split())
+    if not wake_candidate(grammar):
+        return None
+    # The US model can hear the greeting as "a". A greeting is still
+    # required in the constrained pass and initials never authorize a tool.
+    if grammar in {"hey aris", "hey iris"} and full in {"hey a r i s", "a a r i s"}:
+        return ""
+    if grammar in {"hey aris", "hey iris"} and full == "hey r i s" and blocks:
+        return "" if confirms_initials(blocks) else None
+    tail = wake_tail(full)
+    return None if grammar.endswith("[unk]") and not tail else tail
+
+
 def transcribe_audio(audio_blocks):
     command_recognizer = make_recognizer()
     segments = []
@@ -339,9 +368,9 @@ def process_audio():
                 wake_audio_buffer = []
                 return
             full_text = transcribe_audio(wake_audio_buffer)
-            full_tail = wake_tail(full_text)
+            full_tail = confirm_wake(text, full_text, wake_audio_buffer)
             wake_audio_buffer = []
-            if full_tail is None or (text.endswith("[unk]") and not full_tail):
+            if full_tail is None:
                 return
             if full_tail:
                 start_conversation()

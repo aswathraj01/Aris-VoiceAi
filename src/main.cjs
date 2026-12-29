@@ -204,7 +204,7 @@ function handleWorkerMessage(event) {
     setStatus('armed');
     const sampleRate = Number(event.sampleRate);
     const rateLabel = Number.isFinite(sampleRate) && sampleRate > 0 ? ' at ' + Math.round(sampleRate / 1000) + ' kHz' : '';
-    setDetail('Microphone on' + rateLabel + '. Say “Iris” or “Hey Iris” to wake me.');
+    setDetail('Microphone on' + rateLabel + '. Say “Hey A.R.I.S.” or “Hey Iris” to wake me.');
     return;
   }
   if (event.type === 'conversation_started') {

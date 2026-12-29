@@ -33,11 +33,11 @@ npm run offline
 The equivalent executable switch is `ARIS.exe --offline`. This mode disables browser commands and the download-based setup action. Quit any running instance before switching modes. No API key is needed. ARIS uses loopback HTTP for model requests. When ARIS starts Ollama it sets `OLLAMA_NO_CLOUD=true`. For a separately managed Ollama instance, configure that setting on its server before starting it.
 
 1. Select **Enable microphone** on the overlay or **Microphone wake word** in the tray. Startup is always disarmed.
-2. Say **“Hey Iris”**, wait for “Mm-hmm,” then ask **“What is two plus two?”** You can also try one utterance, such as “Hey Iris, what is two plus two?”
+2. Say **“Hey A.R.I.S.”** (speak the four initials) or **“Hey Iris”**, wait for “Mm-hmm,” then ask **“What is two plus two?”** You can also try one utterance, such as “Hey Iris, what is two plus two?”
 3. Ask a follow-up before the silence timeout. Choose 10, 15 or 20 seconds in **Audio Settings**.
 4. **Cancel turn** or **Ctrl+Alt+Shift+X** interrupts the turn and returns to wake mode. **Turn mic off** closes the worker and stops listening. **Ctrl+Alt+Shift+A** toggles the overlay.
 
-The unrestricted recognizer must independently confirm the wake phrase. The English Windows voice rendered “Hey ARIS” like “Harris” in testing. That ambiguous match stays blocked. Performance varies by accent and microphone.
+The unrestricted recognizer must independently confirm the wake phrase. The English Windows voice rendered “Hey ARIS” like “Harris” in testing. That ambiguous match stays blocked. Spelled initials require a greeting and a complete independent spelling. They wake ARIS without dispatching a command. Performance varies by accent and microphone.
 
 ## What stays local
 

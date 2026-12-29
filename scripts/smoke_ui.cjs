@@ -42,7 +42,7 @@ async function run() {
     fs.writeFileSync(worker, original.replace('import sounddevice as sd', 'import fixture_audio as sd'));
     assert(!fs.readFileSync(worker, 'utf8').includes('sounddevice'));
     assert(fs.existsSync(python) && fs.existsSync(path.join(model, 'am')), 'Run voice setup first');
-    for (const [name, text] of [['wake', 'Hey Iris'], ['question', 'What is two plus two?']]) {
+    for (const [name, text] of [['wake', 'Hey A.R.I.S.'], ['question', 'What is two plus two?']]) {
       execFileSync('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File',
         path.join(voice, 'synthesize.ps1'), path.join(dir, name + '.wav'), text], { windowsHide: true });
     }
