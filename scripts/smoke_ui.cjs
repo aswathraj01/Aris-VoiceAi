@@ -131,6 +131,16 @@ async function run() {
       console.log('Avatar:', state, info.name);
     }
     await checkAvatar('idle');
+    for (const [value, expected, label] of [
+      ['working', 'working', 'Working'], ['unknown', 'paused', 'Voice unavailable'],
+      ['constructor', 'paused', 'Voice unavailable'], ['idle', 'idle', 'Microphone off']
+    ]) {
+      await app.evaluate(({ BrowserWindow }, state) =>
+        BrowserWindow.getAllWindows()[0].webContents.send('aris:status', state), value);
+      await waitState(expected);
+      assert.equal(await page.locator('#status').textContent(), label);
+      assert.equal(await page.locator('.face:visible').count(), 1);
+    }
     await page.evaluate(() => {
       window.historyForTest = [];
       window.mouthFrames = [];

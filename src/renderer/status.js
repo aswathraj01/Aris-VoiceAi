@@ -15,7 +15,8 @@ const messageNode = document.getElementById('message');
 const panel = document.querySelector('.panel');
 
 function renderStatus(status) {
-  const [label, detail] = labels[status] || labels.idle;
+  status = typeof status === 'string' && Object.hasOwn(labels, status) ? status : 'paused';
+  const [label, detail] = labels[status];
   statusNode.textContent = label;
   if (!detailNode.dataset.custom) detailNode.textContent = detail;
   panel.dataset.state = status;
