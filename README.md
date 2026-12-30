@@ -10,7 +10,7 @@ Only the pixel robot floats on your desktop. Its face follows the current voice 
 
 ## Start on Windows 10 or 11 x64
 
-Use Node.js 24 with npm, 64-bit Python 3.12 or 3.13, an English Windows speech voice, and Ollama. Run the following from the repository root with internet access for the first installation.
+Use Node.js 24 with npm, 64-bit Python 3.11, 3.12 or 3.13, an English Windows speech voice, and Ollama. Run the following from the repository root with internet access for the first installation.
 
 ```powershell
 npm ci
@@ -23,7 +23,7 @@ Skip the pull if you already have `qwen3:8b` or `qwen2.5-coder:7b`. The first is
 
 **If setup fails** — Open the robot menu to read the error. For a missing or unreadable Vosk model, check that `ARIS_VOSK_MODEL_DIR` points to the extracted model containing `am`. Alternatively, run **Set up offline voice** in standard mode, then enable the microphone again. If only the language model is unavailable, local commands still work. Check `ollama list` and choose a fully downloaded model before restarting ARIS. No model is downloaded in response to a spoken request.
 
-Voice setup creates a virtual environment under `%LOCALAPPDATA%\ARIS` and verifies the Vosk small US English 0.15 archive before extraction. An existing Indian English installation still works. Run setup again to add US English, or set `ARIS_VOSK_MODEL_DIR` to an extracted model directory.
+Voice setup creates a virtual environment under `%LOCALAPPDATA%\ARIS` and verifies the Vosk small US English 0.15 archive before extraction. Setup loads both the wake and command recognizers before reporting success, without starting capture. An existing Indian English installation still works. Run setup again to add US English, or set `ARIS_VOSK_MODEL_DIR` to an extracted model directory.
 
 ### Check local assets without opening a microphone
 

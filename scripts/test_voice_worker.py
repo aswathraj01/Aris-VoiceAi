@@ -168,6 +168,18 @@ class VoiceTests(unittest.TestCase):
             self.assertIn("Set up offline voice", message)
             self.assertNotIn("private path", message)
 
+    def test_setup_probe_checks_both_recognizers_without_capture(self):
+        with patch.object(worker.sys, "argv", ["worker.py", "model", "--check-model"]), patch.object(worker.Path, "is_dir", return_value=True), patch.object(worker, "Model"), patch.object(worker, "make_recognizer") as create, patch.object(worker.threading, "Thread") as thread, patch.object(worker, "open_input_stream") as capture, patch.object(worker, "send") as send:
+            self.assertEqual(worker.main(), 0)
+            self.assertEqual(create.call_count, 2)
+            self.assertEqual(create.call_args_list[0].kwargs, {"wake": True})
+            self.assertEqual(create.call_args_list[1].kwargs, {})
+            send.assert_called_once_with("model_checked")
+            create.side_effect = RuntimeError("invalid graph")
+            self.assertEqual(worker.main(), 2)
+            capture.assert_not_called()
+            thread.assert_not_called()
+
     def test_missing_model_never_loads_current_directory(self):
         with patch.object(worker.sys, "argv", ["worker.py"]), patch.object(worker, "send") as send:
             self.assertEqual(worker.main(), 2)

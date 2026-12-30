@@ -447,6 +447,11 @@ def main():
 
     try:
         model = Model(str(model_path))
+        if sys.argv[2:] == ["--check-model"]:
+            make_recognizer(wake=True)
+            make_recognizer()
+            send("model_checked")
+            return 0
     except Exception as exc:
         if DEBUG_MODE:
             import traceback

@@ -36,6 +36,12 @@ if (-not (Test-Path (Join-Path $modelPath 'am'))) {
     }
 }
 
+# An am directory can survive a partial extraction. Verify the actual model
+# and both decoders, even when setup found an existing installation.
+& $venvPython -B (Join-Path $PSScriptRoot '..\voice\worker.py') $modelPath --check-model
+if ($LASTEXITCODE -ne 0) {
+    throw "Speech model validation failed. Check Python dependencies and move any incomplete model aside before retrying: $modelPath"
+}
 Write-Host 'ARIS offline speech recognition is ready.'
 Write-Host ('Python: ' + $venvPython)
 Write-Host ('Model: ' + $modelPath)
