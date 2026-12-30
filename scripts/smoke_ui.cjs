@@ -42,7 +42,7 @@ async function run() {
     fs.writeFileSync(worker, original.replace('import sounddevice as sd', 'import fixture_audio as sd'));
     assert(!fs.readFileSync(worker, 'utf8').includes('sounddevice'));
     assert(fs.existsSync(python) && fs.existsSync(path.join(model, 'am')), 'Run voice setup first');
-    for (const [name, text] of [['wake', 'Hey A.R.I.S.'], ['question', 'What is the capital of France?'], ['math', 'What is two plus two?'], ['follow', 'Repeat your last answer.']]) {
+    for (const [name, text] of [['wake', 'Hey A.R.I.S.'], ['question', 'What is the capital of France?'], ['math', 'What is two plus two?'], ['follow', 'Repeat your last answer.'], ['timer', 'Set a timer for five seconds.']]) {
       execFileSync('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File',
         path.join(voice, 'synthesize.ps1'), path.join(dir, name + '.wav'), text], { windowsHide: true });
     }
@@ -209,6 +209,14 @@ async function run() {
     console.log('Verified follow-up context, excluding arithmetic');
     await avatar.click();
     await menuAction('clear-memory');
+    await page.waitForFunction(() => window.historyForTest.includes('Timer set for 5 seconds.'));
+    await page.waitForFunction(() => window.historyForTest.includes('Timer finished.'));
+    await page.waitForFunction(() => window.historyForTest.filter(x => x === 'listening').length >= 6);
+    await waitState('listening');
+    const counts = fs.readFileSync(path.join(dir, 'speech.txt'), 'utf8').trim().split(/\s+/).map(Number);
+    assert.equal(counts.length, 6);
+    assert(counts.slice(-2).every(n => n > 1000));
+    console.log('Timer confirmation and completion samples', counts.slice(-2));
     // Allow one real silence timeout, then interrupt an acknowledgment
     // held by the fake playback sink. The new worker must only await wake.
     await waitState('armed');

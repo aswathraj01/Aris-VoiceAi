@@ -5,7 +5,7 @@ Tested on Helix-Lap. This is an engineering candidate for local review. Release 
 | Check | Result |
 | --- | --- |
 | Install | Clean, isolated Python 3.13 voice environment, dependencies and verified US English archive passed. Worker loaded, configured routes and stopped. |
-| Regression suites | 22 JavaScript and 14 mocked Python tests passed. |
+| Regression suites | The original candidate passed 22 JavaScript and 14 mocked Python tests. See the review checks below for subsequent changes. |
 | Synthetic recognition | “Hey A.R.I.S.” (spelled), “Hey Iris”, “Iris” and “Hey Iris, open Chrome” passed at 16,000, 22,050 and 48,000 Hz. Exact combined command retained. All 15 negatives rejected at all three rates. No browser launched. |
 | Known miss | “Hey ARIS” produced the same unrestricted US transcript as “Harris”. Do not accept that alias. A standalone “open Chrome” sometimes became “open crow” in additional runs, including 16 kHz. The application does not map that phrase to a browser action. Adding a pause in “Hey, ARIS” produced the same “hey eris” as “Hey, Eris”. Neither is an accepted shortcut. |
 | Offline development UI | Checksum-verified Electron 45.2.3 archive, synthetic device, real Vosk and cloud-disabled loopback Ollama with qwen2.5-coder:7b. The model answered Paris for the capital of France. A follow-up two plus two used local arithmetic. With memory enabled, the next model request included the Paris exchange and excluded the local calculation. During the tested turn Electron main-process fetch called only loopback /api/tags and /api/chat. The overlay made no HTTP requests. This is application-level observation, not a system-wide packet capture. |
@@ -23,3 +23,9 @@ Tested on Helix-Lap. This is an engineering candidate for local review. Release 
 ## Reproduce
 
 Follow the [README](../README.md) setup and checks. For an unpacked candidate run `npm run pack:win -- --publish never`. For a private review installer follow the [single-pass NSIS instructions](WINDOWS_BUILD.md). Build outputs stay in `dist/`. Do not distribute an unsigned or unverified candidate.
+
+## Follow-up review on Helix-Lap
+
+- 33 JavaScript tests and 16 hardware-free Python tests passed on Windows. Checks cover local timers, malformed worker messages, missing models, precise browser intent, cancellation, blank speech endpoints, startup mode, preference filtering and junction rejection.
+- The native development entry point uses synthetic input, local Vosk, loopback Ollama and Windows speech with a silent playback substitute. A recognized five-second timer produced non-silent SAPI confirmation and completion buffers (57,641 and 38,570 samples). The timer required no additional model request. Unknown avatar states showed one error face with a matching accessible label.
+- Login registration uses a fake Windows API in tests. Offline arguments and installer compilation were checked. Actual startup, upgrade and uninstall still need a signed build and an isolated test host.
