@@ -60,6 +60,7 @@ function normalizeRoots(roots) {
 }
 
 async function searchFileNames(query, roots, options = {}) {
+  options.signal?.throwIfAborted();
   const needle = String(query || '').trim().toLocaleLowerCase();
   if (!needle) return { matches: [], scanned: 0, truncated: false };
   const maxDepth = options.maxDepth ?? MAX_DEPTH;
@@ -70,6 +71,7 @@ async function searchFileNames(query, roots, options = {}) {
   let scanned = 0;
 
   while (stack.length > 0 && scanned < maxEntries && matches.length < maxResults) {
+    options.signal?.throwIfAborted();
     const current = stack.pop();
     let entries;
     try {
@@ -78,6 +80,7 @@ async function searchFileNames(query, roots, options = {}) {
       continue;
     }
 
+    options.signal?.throwIfAborted();
     for (const entry of entries) {
       if (scanned >= maxEntries || matches.length >= maxResults) break;
       scanned += 1;
@@ -122,17 +125,25 @@ function launchChrome(url, options = {}) {
 }
 
 async function runLocalRequest(request, options = {}) {
+  const { signal } = options;
+  signal?.throwIfAborted();
+  const launch = async url => {
+    signal?.throwIfAborted();
+    await (options.launchChrome || launchChrome)(url, options);
+    signal?.throwIfAborted();
+  };
+  const fetchSignal = () => signal ? AbortSignal.any([signal, AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000);
   if (!request) return null;
   if (request.name === 'openChrome') {
-    await (options.launchChrome || launchChrome)(null, options);
+    await launch(null);
     return { action: request.name, text: 'Chrome is open.' };
   }
   if (request.name === 'openGoogle') {
-    await (options.launchChrome || launchChrome)('https://www.google.com/', options);
+    await launch('https://www.google.com/');
     return { action: request.name, text: 'Google is open in Chrome.' };
   }
   if (request.name === 'openYouTube') {
-    await (options.launchChrome || launchChrome)('https://www.youtube.com/', options);
+    await launch('https://www.youtube.com/');
     return { action: request.name, text: 'YouTube is open. Tell me what to search for.' };
   }
   if (request.name === 'searchAndPlayYouTube') {
@@ -141,14 +152,16 @@ async function runLocalRequest(request, options = {}) {
     const searchUrl = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(query);
     try {
       const fetchImpl = options.fetchImpl || globalThis.fetch;
-      const response = await fetchImpl(searchUrl, { signal: AbortSignal.timeout(12000), headers: { 'User-Agent': 'Mozilla/5.0 ARIS/0.1' } });
+      const response = await fetchImpl(searchUrl, { signal: fetchSignal(), headers: { 'User-Agent': 'Mozilla/5.0 ARIS/0.1' } });
       if (!response.ok) throw new Error('YouTube search returned HTTP ' + response.status);
       const videoId = extractFirstYouTubeVideoId(await response.text());
       if (!videoId) throw new Error('No video result found.');
-      await (options.launchChrome || launchChrome)('https://www.youtube.com/watch?v=' + videoId, options);
+      await launch('https://www.youtube.com/watch?v=' + videoId);
       return { action: request.name, text: 'I found a video for ' + query + ' and started playing the top result.' };
-    } catch {
-      await (options.launchChrome || launchChrome)(searchUrl, options);
+    } catch (error) {
+      signal?.throwIfAborted();
+      if (error?.name === 'AbortError') throw error;
+      await launch(searchUrl);
       return { action: request.name, text: 'I could not select a video automatically, so I opened the YouTube results for ' + query + '.' };
     }
   }
@@ -156,7 +169,7 @@ async function runLocalRequest(request, options = {}) {
     const query = String(request.query || '').trim().slice(0, 160);
     if (!query) return { action: request.name, text: 'Tell me what you want to search for on YouTube.' };
     const url = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(query);
-    await (options.launchChrome || launchChrome)(url, options);
+    await launch(url);
     return { action: request.name, text: 'I searched YouTube for ' + query + '. Say “open the first video” to play the top result.' };
   }
   if (request.name === 'openFirstYouTubeResult') {
@@ -165,20 +178,22 @@ async function runLocalRequest(request, options = {}) {
     const searchUrl = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(query);
     try {
       const fetchImpl = options.fetchImpl || globalThis.fetch;
-      const response = await fetchImpl(searchUrl, { signal: AbortSignal.timeout(12000), headers: { 'User-Agent': 'Mozilla/5.0 ARIS/0.1' } });
+      const response = await fetchImpl(searchUrl, { signal: fetchSignal(), headers: { 'User-Agent': 'Mozilla/5.0 ARIS/0.1' } });
       if (!response.ok) throw new Error('YouTube search returned HTTP ' + response.status);
       const html = await response.text();
       const videoId = extractFirstYouTubeVideoId(html);
       if (!videoId) throw new Error('No video result found.');
-      await (options.launchChrome || launchChrome)('https://www.youtube.com/watch?v=' + videoId, options);
+      await launch('https://www.youtube.com/watch?v=' + videoId);
       return { action: request.name, text: 'I opened the top YouTube result for ' + query + '.' };
-    } catch {
-      await (options.launchChrome || launchChrome)(searchUrl, options);
+    } catch (error) {
+      signal?.throwIfAborted();
+      if (error?.name === 'AbortError') throw error;
+      await launch(searchUrl);
       return { action: request.name, text: 'I could not select the top result automatically, so I opened the YouTube results for ' + query + '.' };
     }
   }
   if (request.name === 'openGmail') {
-    await (options.launchChrome || launchChrome)('https://mail.google.com/', options);
+    await launch('https://mail.google.com/');
     return { action: request.name, text: 'I opened Gmail in Chrome.' };
   }
   if (request.name === 'searchFiles') {
@@ -186,7 +201,8 @@ async function runLocalRequest(request, options = {}) {
     if (roots.length === 0) {
       return { action: request.name, text: 'No search folders are approved yet. Add local folder paths to approved_roots.json, then ask me to search again.' };
     }
-    const result = await searchFileNames(request.query, roots);
+    const result = await searchFileNames(request.query, roots, { signal });
+    signal?.throwIfAborted();
     if (result.matches.length === 0) return { action: request.name, text: 'I did not find a filename matching ' + request.query + '.' };
     const names = result.matches.slice(0, 5).map((match) => match.name);
     const suffix = result.matches.length > names.length || result.truncated ? ' There may be more matches.' : '';

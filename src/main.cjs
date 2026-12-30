@@ -507,10 +507,10 @@ async function answerLocally(userText) {
         : preferenceRequest
         ? applyPreferenceRequest(preferencesPath(), preferenceRequest)
         : audioRequest
-          ? await applyVoiceAudioRequest(audioRequest)
-          : await runLocalRequest(parsedAction, { approvedRoots: approvedRootsFromFile(rootsPath), lastYouTubeSearchQuery });
-      if (result.ok !== false && ['searchYouTube', 'searchAndPlayYouTube'].includes(parsedAction?.name) && parsedAction.query) lastYouTubeSearchQuery = parsedAction.query;
+          ? await applyVoiceAudioRequest(audioRequest, controller.signal)
+          : await runLocalRequest(parsedAction, { signal: controller.signal, approvedRoots: approvedRootsFromFile(rootsPath), lastYouTubeSearchQuery });
       if (currentRequest !== controller || quitting) return;
+      if (result.ok !== false && ['searchYouTube', 'searchAndPlayYouTube'].includes(parsedAction?.name) && parsedAction.query) lastYouTubeSearchQuery = parsedAction.query;
       currentRequest = null;
       recordAction(result.action, result.ok === false ? 'failed' : 'completed');
       setMessage(result.text);
@@ -859,13 +859,14 @@ function openMicrophonePrivacySettings() {
   return shell.openExternal('ms-settings:privacy-microphone');
 }
 
-async function applyVoiceAudioRequest(request) {
+async function applyVoiceAudioRequest(request, signal) {
   if (!allowVoiceDeviceSwitching) {
     return { action: 'audio-' + request.kind, ok: false, text: 'Voice device switching is off. Open Audio Settings and enable it first.' };
   }
   let devices;
   try { devices = await discoverAudioDevices(); }
   catch { return { action: 'audio-' + request.kind, ok: false, text: 'I could not detect audio devices. Open Audio Settings and refresh the device list.' }; }
+  signal.throwIfAborted();
   const list = request.kind === 'input' ? devices.inputs : devices.outputs;
   const selected = resolveDevice(request.query, list);
   if (selected.error) return { action: 'audio-' + request.kind, ok: false, text: selected.error };

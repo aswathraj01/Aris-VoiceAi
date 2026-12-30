@@ -84,3 +84,28 @@ test('rejects quoted, negated and indirect browser actions', () => {
   assert.equal(parseLocalRequest('play it').name, 'openFirstYouTubeResult');
   assert.equal(parseLocalRequest('open Google Chrome').name, 'openChrome');
 });
+
+test('cancelled searches cannot launch a video or a fallback page', async () => {
+  for (const name of ['searchAndPlayYouTube', 'openFirstYouTubeResult']) {
+    for (const late of [false, true]) {
+      const c = new AbortController();
+      let launches = 0, observed;
+      const pending = runLocalRequest({ name, query: 'cats' }, {
+        signal: c.signal, launchChrome: async () => { launches++; },
+        fetchImpl: async (_, { signal }) => {
+          observed = signal;
+          await Promise.resolve();
+          if (!late) signal.throwIfAborted();
+          return { ok: true, text: async () => '{"videoId":"abcdefghijk"}' };
+        }
+      });
+      c.abort();
+      await assert.rejects(pending, { name: 'AbortError' });
+      assert(observed.aborted);
+      assert.equal(launches, 0);
+    }
+  }
+});
+test('aborted file search does not touch approved roots', async () => {
+  await assert.rejects(searchFileNames('report', [], { signal: AbortSignal.abort() }), { name: 'AbortError' });
+});
