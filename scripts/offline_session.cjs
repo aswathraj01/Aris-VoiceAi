@@ -53,6 +53,7 @@ async function run() {
   const python = process.env.ARIS_PYTHON || path.join(voice, 'venv', 'Scripts', 'python.exe');
   const model = process.env.ARIS_VOSK_MODEL_DIR || path.join(voice, 'models', 'vosk-model-small-en-us-0.15');
   const electron = process.env.ARIS_ELECTRON || path.join(root, 'node_modules', 'electron', 'dist', 'electron.exe');
+  if (!fs.existsSync(electron)) throw Error('Electron is missing. While online, run npm ci and npm run setup:electron.');
   for (const asset of [python, path.join(model, 'am', 'final.mdl'), electron, path.join(root, 'voice', 'synthesize.ps1')]) {
     if (!fs.existsSync(asset)) throw Error('Missing local asset: ' + asset);
   }

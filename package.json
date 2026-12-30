@@ -6,7 +6,8 @@
   "main": "src/main.cjs",
   "scripts": {
     "start": "electron .",
-    "offline": "electron . --offline",
+    "setup:electron": "install-electron",
+    "offline": "node scripts/start_offline.cjs",
     "offline:check": "node scripts/offline_session.cjs",
     "offline:session": "node scripts/offline_session.cjs --session",
     "test:ui": "node scripts/smoke_ui.cjs",

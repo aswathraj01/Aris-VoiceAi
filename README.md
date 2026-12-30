@@ -14,6 +14,7 @@ Use Node.js 24 with npm, 64-bit Python 3.12 or 3.13, an English Windows speech v
 
 ```powershell
 npm ci
+npm run setup:electron
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup_voice.ps1
 ollama pull qwen3:8b
 ```
@@ -27,6 +28,8 @@ Voice setup creates a virtual environment under `%LOCALAPPDATA%\ARIS` and verifi
 ### Check local assets without opening a microphone
 
 Run `npm run offline:check` to load the speech worker, synthesize two local speech samples into a silent test sink and verify that a temporary cloud-disabled Ollama process can answer a fixed test prompt. The inference check allows up to two minutes and sends no personal data. No downloads are attempted. For an optional live check, `npm run offline:session` starts a separate, disposable profile with the microphone off. Settings and preferences in that profile are discarded on exit. Only enable the microphone in a quiet room with everyone’s consent. Ask a simple question, confirm audible speech, cancel and turn the microphone off. Quit from the tray to end the private server. Leave Windows networking unchanged.
+
+The offline launcher never asks the Electron npm wrapper to download a missing runtime. If you ran a fresh `npm ci`, repeat `npm run setup:electron` while online first.
 
 ### Start offline
 

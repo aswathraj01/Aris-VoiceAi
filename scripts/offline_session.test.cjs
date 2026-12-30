@@ -68,3 +68,16 @@ test('a model listed in inventory must actually return a completed reply', async
   }
   await assert.rejects(checkInference(host, tags, undefined, async () => { throw Error('timeout'); }), /inference failed/);
 });
+
+test('offline entry points fail without downloading a missing Electron runtime', () => {
+  const { spawnSync } = require('node:child_process');
+  const path = require('node:path');
+  for (const script of ['start_offline.cjs', 'offline_session.cjs']) {
+    const result = spawnSync(process.execPath, [path.join(__dirname, script)], {
+      encoding: 'utf8', timeout: 5000, env: { ...process.env, LOCALAPPDATA: __dirname,
+        ARIS_ELECTRON: path.join(__dirname, 'absent-electron.exe') }
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /npm run setup:electron/);
+  }
+});
