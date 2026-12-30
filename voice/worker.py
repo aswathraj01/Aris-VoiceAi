@@ -380,7 +380,7 @@ def process_audio():
         elif mode in {"command", "conversation"}:
             if text:
                 finish_command(text)
-            elif time.monotonic() - command_started_at > COMMAND_TIMEOUT:
+            elif mode == "command" and time.monotonic() - command_started_at > COMMAND_TIMEOUT:
                 finish_command("")
     except Exception as exc:
         close_input_stream()

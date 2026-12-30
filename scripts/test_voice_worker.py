@@ -110,6 +110,22 @@ class VoiceTests(unittest.TestCase):
             worker.process_audio()
             end.assert_called_once()
 
+    def test_blank_endpoints_do_not_reset_conversation_timeout(self):
+        for duration in (10, 15, 20):
+            worker.mode = "conversation"
+            worker.recognizer = Mock()
+            worker.recognizer.AcceptWaveform.return_value = True
+            worker.recognizer.Result.return_value = '{"text":""}'
+            with patch.object(worker, "conversation_timeout_seconds", duration), patch.object(worker, "command_started_at", 0), patch.object(worker, "last_voice_activity_at", 0), patch.object(worker.time, "monotonic") as now, patch.object(worker, "finish_command") as finish, patch.object(worker, "end_conversation") as end:
+                now.return_value = duration - 0.1
+                worker.AUDIO_QUEUE.put(b"")
+                worker.process_audio()
+                finish.assert_not_called()
+                end.assert_not_called()
+                now.return_value = duration
+                worker.process_audio()
+                end.assert_called_once()
+
     def test_command_timeout_even_with_queued_audio(self):
         worker.mode = "command"
         worker.command_started_at = 1
