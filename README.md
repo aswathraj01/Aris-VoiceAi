@@ -26,7 +26,7 @@ Voice setup creates a virtual environment under `%LOCALAPPDATA%\ARIS` and verifi
 
 ### Check local assets without opening a microphone
 
-Run `npm run offline:check` to load the speech worker, check local files and verify the inventory of a temporary cloud-disabled Ollama process. No downloads are attempted. For an optional live check, `npm run offline:session` starts a separate, disposable profile with the microphone off. Settings and preferences in that profile are discarded on exit. Only enable the microphone in a quiet room with everyone’s consent. Ask a simple question, confirm audible speech, cancel and turn the microphone off. Quit from the tray to end the private server. Leave Windows networking unchanged.
+Run `npm run offline:check` to load the speech worker, synthesize two local speech samples into a silent test sink and verify that a temporary cloud-disabled Ollama process can answer a fixed test prompt. The inference check allows up to two minutes and sends no personal data. No downloads are attempted. For an optional live check, `npm run offline:session` starts a separate, disposable profile with the microphone off. Settings and preferences in that profile are discarded on exit. Only enable the microphone in a quiet room with everyone’s consent. Ask a simple question, confirm audible speech, cancel and turn the microphone off. Quit from the tray to end the private server. Leave Windows networking unchanged.
 
 ### Start offline
 

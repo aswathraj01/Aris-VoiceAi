@@ -7,9 +7,47 @@ const net = require('node:net');
 const { spawn, execFileSync } = require('node:child_process');
 const { once } = require('node:events');
 const { setTimeout: delay } = require('node:timers/promises');
-const { selectModel } = require('../src/local-model.cjs');
+const { selectModel, localChatUrl } = require('../src/local-model.cjs');
+
+function checkVoice(root, python, model, execute = execFileSync) {
+  const options = { cwd: root, stdio: 'inherit', windowsHide: true, timeout: 90000 };
+  try {
+    execute(python, ['-B', 'scripts/smoke_worker.py', model], options);
+  } catch {
+    throw Error('Vosk startup failed. Check the Python environment and extracted speech model.');
+  }
+  try {
+    execute(python, ['-B', 'scripts/smoke_audio_route.py'], options);
+  } catch {
+    throw Error('Local speech synthesis failed. Check Windows PowerShell and the installed English SAPI voice.');
+  }
+}
+
+async function checkInference(host, tags, explicit, request = fetch) {
+  const name = selectModel(tags, explicit);
+  const url = localChatUrl('http://' + host + '/api/chat');
+  try {
+    const response = await request(url, {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(120000),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: name, stream: false, think: false, keep_alive: 0,
+        messages: [{ role: 'user', content: 'Reply with OK.' }],
+        options: { num_predict: 16, temperature: 0 }
+      })
+    });
+    if (!response.ok) throw Error();
+    const result = await response.json();
+    if (result?.error || result?.done !== true || result.message?.role !== 'assistant' ||
+        typeof result.message.content !== 'string' || !result.message.content.trim()) throw Error();
+  } catch {
+    throw Error('Local Ollama inference failed. Check available memory and verify the downloaded model can answer.');
+  }
+  return name;
+}
 
 async function run() {
+  if (!process.env.LOCALAPPDATA) throw Error('Windows LOCALAPPDATA is required for the offline voice check.');
   const root = path.resolve(__dirname, '..');
   const voice = path.join(process.env.LOCALAPPDATA, 'ARIS');
   const python = process.env.ARIS_PYTHON || path.join(voice, 'venv', 'Scripts', 'python.exe');
@@ -18,9 +56,7 @@ async function run() {
   for (const asset of [python, path.join(model, 'am', 'final.mdl'), electron, path.join(root, 'voice', 'synthesize.ps1')]) {
     if (!fs.existsSync(asset)) throw Error('Missing local asset: ' + asset);
   }
-  execFileSync(python, ['-B', 'scripts/smoke_worker.py', model], {
-    cwd: root, stdio: 'inherit', windowsHide: true, timeout: 90000
-  });
+  checkVoice(root, python, model);
   const socket = net.createServer();
   socket.listen(0, '127.0.0.1');
   await once(socket, 'listening');
@@ -43,8 +79,9 @@ async function run() {
       } catch { /* Loopback server is still starting. */ }
     }
     if (!tags) throw Error('Private Ollama server did not start');
-    const name = selectModel(tags, process.env.ARIS_OLLAMA_MODEL);
-    console.log('Local model:', name, 'at', host, 'with cloud disabled');
+    console.log('Testing local inference with a fixed prompt. Model loading can take up to two minutes.');
+    const name = await checkInference(host, tags, process.env.ARIS_OLLAMA_MODEL);
+    console.log('Local inference passed:', name, 'at', host, 'with cloud disabled');
     if (!process.argv.includes('--session')) return;
     console.log('Microphone starts off. Quit ARIS from the tray to end this session.');
     profile = fs.mkdtempSync(path.join(os.tmpdir(), 'aris-offline-session-'));
@@ -60,4 +97,5 @@ async function run() {
     if (profile) fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
   }
 }
-run().catch(error => { console.error(error.message); process.exitCode = 1; });
+module.exports = { checkVoice, checkInference };
+if (require.main === module) run().catch(error => { console.error(error.message); process.exitCode = 1; });
