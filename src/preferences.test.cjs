@@ -26,3 +26,18 @@ test('stores preferences locally, deduplicates them, and makes them editable', (
     assert.equal(readPreferences(file).length, 0);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('obvious credential requests are handled locally without saving or repeating them', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aris-private-'));
+  const file = path.join(dir, 'prefs.json');
+  try {
+    for (const label of ['password', 'PIN', 'API key', 'access token', 'credit card']) {
+      const request = parsePreferenceRequest('remember my ' + label + ' is example');
+      assert.deepEqual(request, { action: 'rejectSensitive' });
+      const result = applyPreferenceRequest(file, request);
+      assert.equal(result.ok, false);
+      assert.doesNotMatch(result.text, /example/);
+      assert(!fs.existsSync(file));
+    }
+  } finally { fs.rmdirSync(dir); }
+});

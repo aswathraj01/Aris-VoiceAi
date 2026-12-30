@@ -46,3 +46,4 @@ The only voice write operation is an explicit “remember …” request. “Lis
 ## Incident note
 
 The repository's earlier public history contained a credential-like value in a configuration file. Revoke that credential in its provider dashboard and do not reuse it. Removing the file in a later commit does not invalidate or erase the historical value. A separate history rewrite may be considered after the credential is revoked; it changes commit IDs and can disrupt existing clones.
+\nSaved preferences are plain text. ARIS rejects common credential labels in explicit remember requests. Detection is incomplete. Never dictate sensitive details or put them in preferences.\n

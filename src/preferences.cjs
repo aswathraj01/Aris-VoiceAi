@@ -3,6 +3,10 @@ const path = require('node:path');
 const MAX_PREFERENCES = 40;
 const MAX_TEXT_LENGTH = 300;
 
+function sensitive(text) {
+  return /\b(?:pass\s*(?:word|code|phrase)|pin|otp|one[- ]time (?:code|password)|api[-_ ]?key|private key|secret|(?:access|auth|refresh) token|credit card|security code|recovery phrase)\b|\b(?:sk-|gh[pousr]_|github_pat_)[\w-]{8,}/i.test(text);
+}
+
 function parsePreferenceRequest(input) {
   const text = String(input || '').trim().replace(/[.!?]+$/, '');
   const prefix = '(?:(?:hey\\s+aris[, ]*)?(?:please\\s+)?)?';
@@ -11,6 +15,7 @@ function parsePreferenceRequest(input) {
   }
   const match = text.match(new RegExp('^' + prefix + 'remember(?:\\s+that)?\\s+(.+)$', 'i'));
   if (match) {
+    if (sensitive(match[1])) return { action: 'rejectSensitive' };
     const value = match[1].trim().slice(0, MAX_TEXT_LENGTH);
     if (value) return { action: 'remember', text: value };
   }
@@ -34,6 +39,9 @@ function writePreferences(filePath, preferences) {
 
 function applyPreferenceRequest(filePath, request) {
   if (!request) return null;
+  if (request.action === 'rejectSensitive' || (request.action === 'remember' && sensitive(request.text))) {
+    return { action: 'remember', ok: false, text: 'I cannot save sensitive details as a preference.' };
+  }
   const current = readPreferences(filePath);
   if (request.action === 'remember') {
     const text = request.text.trim().slice(0, MAX_TEXT_LENGTH);
