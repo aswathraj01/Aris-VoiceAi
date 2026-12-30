@@ -54,6 +54,13 @@ Section "Uninstall"
   IfErrors 0 +3
     MessageBox MB_OK|MB_ICONSTOP "Quit ARIS and retry uninstall."
     Abort
+  ; Remove only this candidate's exact command, never another installation.
+  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "com.aris.assistant"
+  StrCmp $0 '"$INSTDIR\ARIS.exe" --offline' removeStartup
+  StrCmp $0 '"$INSTDIR\ARIS.exe"' removeStartup keepStartup
+  removeStartup:
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "com.aris.assistant"
+  keepStartup:
   !include "..\dist\candidate-remove.nsh"
   Delete "$SMPROGRAMS\ARIS Local Candidate.lnk"
   Delete "$DESKTOP\ARIS Local Candidate.lnk"

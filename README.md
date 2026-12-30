@@ -34,6 +34,8 @@ Run `npm run offline:check` to load the speech worker, check local files and ver
 npm run offline
 ```
 
+Login startup is opt-in. Enable **Start ARIS with Windows** from the installed offline app to retain offline mode. Windows startup never enables microphone capture.
+
 The equivalent executable switch is `ARIS.exe --offline`. This mode disables browser commands and the download-based setup action. Quit any running instance before switching modes. No API key is needed. ARIS uses loopback HTTP for model requests. When ARIS starts Ollama it sets `OLLAMA_NO_CLOUD=true`. For a separately managed Ollama instance, configure that setting on its server before starting it.
 
 1. Click or right-click the robot, or press Enter or Space when focused. Choose **Enable microphone** from this menu or the Windows tray. The microphone stays off at launch and when you open the menu.

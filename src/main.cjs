@@ -148,10 +148,16 @@ function saveSettings() {
   fs.writeFileSync(settingsPath(), JSON.stringify({ startWithWindows, audioInputDeviceId, audioOutputDeviceId, allowVoiceDeviceSwitching, conversationTimeoutSeconds }, null, 2), { mode: 0o600 });
 }
 
-function applyStartupSetting() {
+const { loginItem } = require('./startup.cjs');
+function applyStartupSetting(enabled) {
   if (process.platform !== 'win32' || DEBUG_MODE || process.argv.includes('--no-startup-registration')) return;
   if (!app.isPackaged) return;
-  app.setLoginItemSettings({ openAtLogin: startWithWindows, openAsHidden: true });
+  startWithWindows = loginItem(app, process.execPath, OFFLINE, enabled);
+  // An offline shortcut must not leave an older online login item behind.
+  if (enabled === undefined && OFFLINE && !startWithWindows &&
+      loginItem(app, process.execPath, false)) {
+    startWithWindows = loginItem(app, process.execPath, true, true);
+  }
 }
 
 function placeOverlay() {
@@ -654,9 +660,8 @@ function assistantMenu() {
       checked: app.isPackaged && startWithWindows,
       enabled: app.isPackaged,
       click: (item) => {
-        startWithWindows = item.checked;
+        applyStartupSetting(item.checked);
         saveSettings();
-        applyStartupSetting();
         updateTrayMenu();
       }
     },
