@@ -75,3 +75,12 @@ test('searches YouTube and plays the top result for a single natural voice comma
   assert.equal(result.action, 'searchAndPlayYouTube');
   assert.match(result.text, /started playing the top result/);
 });
+
+test('rejects quoted, negated and indirect browser actions', () => {
+  for (const q of ['do not open Chrome', 'how do I open Gmail', "don’t play it", "don't play it",
+    'he said open YouTube', 'explain how to search YouTube for cats', '"open Chrome"',
+    'open gmail if possible', 'open chrome and delete files', 'irisopen chrome', 'never play one',
+    'search YouTube for cats and do not play it', 'YouTube', 'open Gmail?']) assert.equal(parseLocalRequest(q), null, q);
+  assert.equal(parseLocalRequest('play it').name, 'openFirstYouTubeResult');
+  assert.equal(parseLocalRequest('open Google Chrome').name, 'openChrome');
+});

@@ -8,39 +8,26 @@ const MAX_RESULTS = 15;
 const SKIP_DIRS = new Set(['.git', 'node_modules', 'appdata', 'windows', '$recycle.bin', 'system volume information']);
 
 function parseLocalRequest(input) {
+  if (String(input).trim().endsWith('?') && !/^(?:can|could) you /i.test(String(input).trim())) return null;
   let text = String(input || '').trim().replace(/[.!?]+$/, '');
-  text = text.replace(/^(?:hey\s+)?(?:aris|eris|iris)[,\s]*/i, '').replace(/^(?:please\s+|can you\s+|could you\s+)+/i, '').trim();
+  text = text.replace(/^(?:hey\s+)?(?:aris|eris|iris)\b[,\s]*/i, '').replace(/^(?:please\s+|can you\s+|could you\s+)+/i, '').trim();
   text = text.replace(/^(?:open|launch|go to)\s+google\s*,\s*/i, '');
 
-  const firstVideo = /\b(?:play|open|watch)\s+(?:(?:one|any|a|the first)\s+)?(?:of\s+the\s+)?(?:videos?|results?)(?:\s+on\s+youtube)?\b/i.test(text)
-    || /\b(?:play|open|watch)\s+(?:one|it|that one)\b/i.test(text)
-    || /\b(?:play|open|watch)\s+the\s+first\s+(?:video|result)\b/i.test(text);
-
-  const youtubeSearch = text.match(/\b(?:search|look up|find)\s+(?:on\s+)?youtube(?:\s+(?:for|about))?\s+(.+)$/i)
-    || text.match(/\b(?:search|look up|find)\s+(?:for\s+)?(.+?)\s+on\s+youtube\b/i)
-    || text.match(/\b(?:open|go to)\s+youtube(?:\.com)?[, ]+(?:and\s+)?(?:then\s+)?(?:search|look up|find)\s+(?:on\s+youtube\s+)?(?:for\s+)?(.+)$/i)
-    || text.match(/\b(?:open|launch|start)\s+(?:google\s*,?\s*)?(?:chrome|google chrome)(?:\s+browser)?\s*(?:and|,)\s*(?:then\s+)?(?:search|look up|find)\s+(?:on\s+)?youtube\s+(?:for\s+)?(.+)$/i);
-
-  if (youtubeSearch) {
-    let query = youtubeSearch[1].trim().replace(/^['"]|['"]$/g, '');
-    query = query.replace(/\s*(?:,?\s+and\s+then|\s+then|\s+and)\s+(?:play|open|watch)\b[\s\S]*$/i, '').trim().slice(0, 160);
-    if (query) return { name: firstVideo ? 'searchAndPlayYouTube' : 'searchYouTube', query };
-  }
-
-  if (firstVideo || /^(?:and\s+)?(?:play|open|watch)\s+(?:one|a|any|the first|one of the)?\s*(?:videos?|results?)?$/i.test(text)) {
-    const queryMatch = text.match(/\b(?:for|about)\s+(.+)$/i);
-    const query = queryMatch ? queryMatch[1].trim().replace(/^['"]|['"]$/g, '').slice(0, 160) : '';
-    return { name: 'openFirstYouTubeResult', ...(query ? { query } : {}) };
-  }
-
-  if (/^(?:(?:open|launch|go to)\s+)?(?:youtube(?:\.com)?|search youtube)$/i.test(text)
-      || /\b(?:open|launch|go to)\s+youtube(?:\.com)?\s*$/i.test(text)
-      || /\b(?:open|launch|start)\s+(?:google\s*,?\s*)?(?:chrome|google chrome)(?:\s+browser)?\s*(?:and|,)\s*(?:then\s+)?(?:search|look up|find)\s+(?:on\s+)?youtube\s*$/i.test(text)) {
-    return { name: 'openYouTube' };
-  }
+  // Only explicit requests may launch a browser. Keep polite direct requests.
+  if (/["“”‘’'\x60?]|\b(?:no|not|never|dont|avoid|without|instead|unless)\b/i.test(text)) return null;
+  const play = /^(?:and )?(?:play|open|watch) (?:it|one|that one|(?:(?:one|any|a|the first) )?(?:of the )?(?:videos?|results?)(?: on youtube)?)$/i;
+  if (play.test(text)) return { name: 'openFirstYouTubeResult' };
+  const parts = text.split(/\s*,?\s+(?:and then|then|and)\s+(?=(?:play|watch|open)\s)/i);
+  if (parts.length > 2 || (parts.length === 2 && !play.test(parts[1]))) return null;
+  const search = parts[0].match(/^(?:search|look up|find)\s+(?:on\s+)?youtube(?:\s+(?:for|about))?\s+(.+)$/i)
+    || parts[0].match(/^(?:search|look up|find)\s+(?:for\s+)?(.+?)\s+on\s+youtube$/i)
+    || parts[0].match(/^(?:open|go to)\s+youtube(?:\.com)?[, ]+(?:and\s+)?(?:then\s+)?(?:search|look up|find)\s+(?:on\s+youtube\s+)?(?:for\s+)?(.+)$/i)
+    || parts[0].match(/^(?:open|launch|start)\s+(?:google\s+)?chrome(?:\s+browser)?\s*(?:and|,)\s*(?:then\s+)?(?:search|look up|find)\s+(?:on\s+)?youtube\s+(?:for\s+)?(.+)$/i);
+  if (search) return { name: parts.length === 2 ? 'searchAndPlayYouTube' : 'searchYouTube', query: search[1].trim().slice(0, 160) };
+  if (/^(?:(?:open|launch|go to)\s+youtube(?:\.com)?|search youtube|(?:open|launch|start) (?:google )?chrome(?: browser)?(?: and|,) (?:then )?search youtube)$/i.test(text)) return { name: 'openYouTube' };
   if (/^(?:open|launch|go to)\s+google$/i.test(text)) return { name: 'openGoogle' };
-  if (/\b(?:open|launch|start)\s+(?:(?:google\s+)?chrome)(?:\s+browser)?\b/i.test(text)) return { name: 'openChrome' };
-  if (/\b(?:open|launch)\s+(?:(?:my|google)\s+)?(?:gmail|email|mail)\b/i.test(text)) return { name: 'openGmail' };
+  if (/^(?:open|launch|start)\s+(?:google\s+)?chrome(?:\s+browser)?$/i.test(text)) return { name: 'openChrome' };
+  if (/^(?:open|launch)\s+(?:(?:my|google)\s+)?(?:gmail|email|mail)$/i.test(text)) return { name: 'openGmail' };
 
   const fileSearch = text.match(/^(?:find|search for|look for)\s+(?:(?:the|a)\s+)?file(?:\s+(?:named|called))?\s+(.+)$/i);
   if (fileSearch) {
