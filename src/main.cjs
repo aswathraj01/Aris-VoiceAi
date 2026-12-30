@@ -636,6 +636,8 @@ function updateTrayMenu() {
   tray.setContextMenu(assistantMenu());
 }
 
+const setup = require('./setup.cjs').voiceSetup(OFFLINE, updateTrayMenu);
+
 function assistantMenu() {
   return Menu.buildFromTemplate([
     { label: showOverlay ? 'Hide ARIS' : 'Show ARIS', click: showOrHideOverlay },
@@ -658,7 +660,8 @@ function assistantMenu() {
       } },
     { id: 'settings', label: 'Audio settings', click: openAudioSettings },
     { label: DEBUG_MODE ? 'Debug Console…' : 'Open Debug Log', click: DEBUG_MODE ? showDebugConsole : () => void shell.openPath(debugLogPath()) },
-    { label: OFFLINE ? 'Voice setup requires online mode' : 'Set up offline voice', enabled: !OFFLINE, click: launchVoiceSetup },
+    ...(setup.message ? [{ label: setup.message, enabled: false }] : []),
+    { label: OFFLINE ? 'Voice setup requires online mode' : 'Set up offline voice', enabled: !OFFLINE && !setup.running, click: launchVoiceSetup },
     { label: 'Open saved preferences', click: openPreferencesFile },
     { label: 'Open local action log', click: openActionLog },
     { type: 'separator' },
@@ -682,17 +685,12 @@ function launchVoiceSetup() {
   const scriptPath = app.isPackaged
     ? path.join(process.resourcesPath, 'scripts', 'setup_voice.ps1')
     : path.join(__dirname, '..', 'scripts', 'setup_voice.ps1');
-  if (!fs.existsSync(scriptPath)) {
-    setDetail('Voice setup script was not found.');
-    return;
-  }
-  setDetail('Installing voice dependencies and verifying the speech model...');
-  spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptPath], {
-    windowsHide: false,
-    stdio: 'ignore'
-  }).on('error', () => setDetail('Could not open the voice setup window.'))
-    .on('exit', code => setDetail(code === 0 ? 'Voice setup complete. Enable the microphone when ready.'
-      : 'Voice setup failed. Check Python and internet access, then retry setup.'));
+  setup.start(() => {
+    if (!fs.existsSync(scriptPath)) throw new Error('Missing setup script');
+    return spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptPath], {
+      windowsHide: false, stdio: 'ignore'
+    });
+  });
 }
 
 function showDebugConsole() {

@@ -20,3 +20,24 @@ test('login registration reads and writes the exact mode without touching Window
   assert.deepEqual(writes.at(-1).args, []);
   assert.equal(loginItem({ isPackaged: false }, exe, true, true), false);
 });
+
+test('setup is opt-in, single-flight, offline blocked and retryable', () => {
+  const { voiceSetup } = require('./setup.cjs');
+  const { EventEmitter } = require('node:events');
+  let launches = 0;
+  const child = new EventEmitter();
+  const launch = () => { launches++; return child; };
+  const setup = voiceSetup(false, () => {});
+  voiceSetup(true, () => {}).start(launch);
+  assert.equal(launches, 0);
+  setup.start(launch);
+  setup.start(launch);
+  assert.equal(launches, 1);
+  child.emit('error', new Error('failed'));
+  child.emit('exit', 0);
+  assert.match(setup.message, /failed/);
+  setup.start(launch);
+  child.emit('exit', 0);
+  assert.match(setup.message, /complete/);
+  assert.equal(setup.running, false);
+});
