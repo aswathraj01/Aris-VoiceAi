@@ -57,7 +57,8 @@ test('offline main routes commands to speech without fetch or device startup', a
         wakeWordEnabled = voiceReady = true;
         voiceWorker = { stdin: { writable: true, write: capture }, kill() {} };
       },
-      answerLocally, toggleWakeWord, running: timer.running,
+      answerLocally, toggleWakeWord, running: timer.running, receiveVoiceLine,
+      snapshot: () => [wakeWordEnabled, Boolean(voiceWorker), status, timer.running(), detail],
       listen() { setStatus('listening'); timer.flush(); }
     })`, {
     require: name => name === 'electron' ? electron : require(name),
@@ -80,5 +81,14 @@ test('offline main routes commands to speech without fetch or device startup', a
   assert(api.running());
   api.toggleWakeWord();
   assert(!api.running());
+  for (const line of ['private malformed text', 'null', '{"type":"bad"}',
+    '{"type":"transcript","text":3}', '{"type":"playback","levels":[5]}']) {
+    api.connect();
+    await api.answerLocally('timer one minute');
+    api.receiveVoiceLine(line);
+    const state = [...api.snapshot()];
+    assert.deepEqual(state.slice(0, 4), [false, false, 'paused', false]);
+    assert.doesNotMatch(state[4], /private/);
+  }
   assert.equal(requests, 0);
 });

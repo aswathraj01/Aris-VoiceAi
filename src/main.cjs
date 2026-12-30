@@ -204,12 +204,26 @@ function stopWorker() {
   voiceWorker = null;
 }
 
+function receiveVoiceLine(line) {
+  try {
+    handleWorkerMessage(JSON.parse(line));
+  } catch {
+    // Never include the malformed line or the parser's transcript excerpt in logs.
+    handleWorkerMessage({ type: 'error', message: 'Invalid voice response. Microphone off. Enable it to retry.' });
+  }
+}
+
 function handleWorkerMessage(event) {
-  if (!event || typeof event.type !== 'string') return;
+  const known = ['ready', 'audio_configured', 'armed', 'conversation_started', 'conversation_ended',
+    'disarmed', 'acknowledging', 'warning', 'listening', 'transcript', 'spoken', 'playback', 'error'];
+  if (!known.includes(event?.type) ||
+      (event.type === 'transcript' && typeof event.text !== 'string') ||
+      (event.type === 'playback' && !(Array.isArray(event.levels) &&
+        event.levels.every(n => Number.isInteger(n) && n >= 0 && n <= 3)))) {
+    throw new Error('Invalid voice event');
+  }
   if (event.type === 'playback') {
-    if (Array.isArray(event.levels) && event.levels.every(n => Number.isInteger(n) && n >= 0 && n <= 3)) {
-      publish('aris:playback', event.levels);
-    }
+    publish('aris:playback', event.levels);
     return;
   }
   logEvent(event.type === 'error' ? 'error' : 'info', 'voice-worker', event.type, event.type === 'error' ? { detail: String(event.message || '').slice(0, 500) } : event.type === 'armed' ? { sampleRate: event.sampleRate } : {});
@@ -337,13 +351,7 @@ function createVoiceWorker() {
   const lines = readline.createInterface({ input: child.stdout });
   lines.on('line', (line) => {
     if (voiceWorker !== child) return;
-    try {
-      handleWorkerMessage(JSON.parse(line));
-    } catch (error) {
-      logEvent('error', 'voice-worker', 'Invalid worker protocol message', { error: String(error?.message || error) });
-      setStatus('paused');
-      setDetail('Voice service returned an invalid response. Open Debug Console for details.');
-    }
+    receiveVoiceLine(line);
   });
   const errorLines = readline.createInterface({ input: child.stderr });
   errorLines.on('line', (line) => logEvent('error', 'voice-worker-stderr', line.slice(0, 1500)));
