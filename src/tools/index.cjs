@@ -48,12 +48,22 @@ function approvedRootsFromFile(filePath) {
 function normalizeRoots(roots) {
   const valid = [];
   for (const root of Array.isArray(roots) ? roots : []) {
-    if (typeof root !== 'string' || !root.trim() || root.startsWith('\\\\')) continue;
+    if (typeof root !== 'string' || !path.isAbsolute(root) || /^[\\/]{2}/.test(root)) continue;
     const resolved = path.resolve(root);
-    if (path.parse(resolved).root.toLowerCase() === resolved.toLowerCase()) continue;
+    const base = path.parse(resolved).root;
+    if (base === resolved || /^[\\/]{2}/.test(resolved)) continue;
     try {
-      const stat = fs.lstatSync(resolved);
-      if (stat.isDirectory() && !stat.isSymbolicLink()) valid.push(fs.realpathSync(resolved));
+      // Inspect parents before traversing them, including Windows junctions.
+      let current = base;
+      for (const part of resolved.slice(base.length).split(path.sep)) {
+        current = path.join(current, part);
+        const stat = fs.lstatSync(current);
+        if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error('Unapproved path');
+      }
+      const canonical = fs.realpathSync(resolved);
+      if (path.parse(canonical).root === canonical || /^[\\/]{2}/.test(canonical) ||
+          path.relative(resolved, canonical) !== '') continue;
+      valid.push(canonical);
     } catch {}
   }
   return [...new Set(valid)];

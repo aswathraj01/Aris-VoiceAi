@@ -109,3 +109,16 @@ test('cancelled searches cannot launch a video or a fallback page', async () => 
 test('aborted file search does not touch approved roots', async () => {
   await assert.rejects(searchFileNames('report', [], { signal: AbortSignal.abort() }), { name: 'AbortError' });
 });
+
+test('rejects root paths, network paths and folders reached through a junction', () => {
+  const { normalizeRoots } = require('./index.cjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aris-root-'));
+  try {
+    fs.mkdirSync(path.join(dir, 'real', 'child'), { recursive: true });
+    fs.symlinkSync(path.join(dir, 'real'), path.join(dir, 'alias'), 'junction');
+    assert.deepEqual(normalizeRoots([path.parse(dir).root, '//network/share', '.', path.join(dir, 'alias', 'child')]), []);
+    assert.equal(normalizeRoots([path.join(dir, 'real', 'child')]).length, 1);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
