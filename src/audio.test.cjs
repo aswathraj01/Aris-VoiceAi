@@ -37,3 +37,40 @@ test('ignores malformed device entries during resolution and setting validation'
   assert.deepEqual(resolveDevice('USB Microphone', malformed), { id: 'mic-1', name: 'USB Microphone' });
   assert.deepEqual(validateAudioSettings({ inputDeviceId: 'mic-1', outputDeviceId: 'bad' }, { inputs: malformed, outputs: [null] }), { inputDeviceId: 'mic-1', outputDeviceId: '', allowVoiceDeviceSwitching: false });
 });
+
+test('startup restores both audio routes without arming and preserves them on save', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const source = fs.readFileSync(path.join(__dirname, 'main.cjs'), 'utf8');
+  for (const saved of [null, { audioInputDeviceId: 'headset-mic', audioOutputDeviceId: 'headphones' }]) {
+    const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'aris-settings-'));
+    try {
+      const file = path.join(dir, 'settings.json');
+      if (saved) fs.writeFileSync(file, JSON.stringify(saved));
+      const messages = [];
+      let ready;
+      const electron = {
+        app: { getPath: () => dir, getVersion: () => 'test', requestSingleInstanceLock: () => true,
+          setAppUserModelId() {}, on() {}, whenReady: () => ({ then(fn) { ready = fn; } }) },
+        screen: { on() {} }, ipcMain: { handle() {} }
+      };
+      const api = vm.runInNewContext(source + `
+        createOverlay = createTray = registerShortcuts = () => {};
+        voiceWorker = { stdin: { writable: true, write: capture } };
+        ({ saveSettings, handleWorkerMessage })`, {
+        require: name => name === 'electron' ? electron : require(name),
+        process: { argv: ['--offline'], env: {} },
+        capture: data => messages.push(JSON.parse(data))
+      });
+      ready();
+      api.handleWorkerMessage({ type: 'ready' });
+      assert.deepEqual(messages, [{ action: 'configure_audio', inputDeviceId: saved?.audioInputDeviceId ?? '',
+        outputDeviceId: saved?.audioOutputDeviceId ?? '', conversationTimeoutSeconds: 15 }]);
+      api.saveSettings();
+      const result = JSON.parse(fs.readFileSync(file, 'utf8'));
+      assert.equal(result.audioInputDeviceId, saved?.audioInputDeviceId ?? '');
+      assert.equal(result.audioOutputDeviceId, saved?.audioOutputDeviceId ?? '');
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  }
+});

@@ -792,7 +792,7 @@ app.whenReady().then(() => {
     return;
   }
 
-  ({ startWithWindows, audioInputDeviceId, audioOutputDeviceId, allowVoiceDeviceSwitching, conversationTimeoutSeconds } = loadSettings());
+  ({ startWithWindows, inputDeviceId: audioInputDeviceId, outputDeviceId: audioOutputDeviceId, allowVoiceDeviceSwitching, conversationTimeoutSeconds } = loadSettings());
   applyStartupSetting();
   logEvent('info', 'app', 'ARIS started', { version: app.getVersion(), packaged: app.isPackaged, debug: DEBUG_MODE });
   createOverlay();
