@@ -19,7 +19,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup_voice.ps1
 ollama pull qwen3:8b
 ```
 
-Skip the pull if you already have `qwen3:8b` or `qwen2.5-coder:7b`. The first is preferred. To pin a downloaded model, set `$env:ARIS_OLLAMA_MODEL = 'qwen2.5-coder:7b'`. ARIS checks the local model inventory and rejects remote-backed entries. It never pulls a language model automatically.
+Skip the pull if you already have `qwen3:8b` or `qwen2.5-coder:7b`. Automatic selection prefers `qwen3:8b`. If its inventory entry is missing, incomplete or cloud-backed, ARIS checks the local `qwen2.5-coder:7b` fallback before sending a request. It never switches a pinned model or retries a failed inference on another model. To pin a downloaded model, set `$env:ARIS_OLLAMA_MODEL = 'qwen2.5-coder:7b'`. ARIS checks the local model inventory and rejects remote-backed entries. It never pulls a language model automatically.
 
 **If setup fails** — Open the robot menu to read the error. For a missing or unreadable Vosk model, check that `ARIS_VOSK_MODEL_DIR` points to the extracted model containing `am`. Alternatively, run **Set up offline voice** in standard mode, then enable the microphone again. If only the language model is unavailable, local commands still work. Check `ollama list` and choose a fully downloaded model before restarting ARIS. No model is downloaded in response to a spoken request.
 

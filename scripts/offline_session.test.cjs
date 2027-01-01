@@ -81,3 +81,19 @@ test('offline entry points fail without downloading a missing Electron runtime',
     assert.match(result.stderr, /npm run setup:electron/);
   }
 });
+
+test('automatic selection skips unusable primary metadata but never overrides a pin', async () => {
+  for (const invalid of [{ size: 0 }, { digest: '' }, { digest: '  ' }, { remote_host: 'remote' }, { remote_model: 'cloud' }]) {
+    const primary = { ...local, name: 'qwen3:8b', ...invalid };
+    const inventory = { models: [primary, local] };
+    const calls = [];
+    const request = async (url, options) => {
+      calls.push([url.hostname, JSON.parse(options.body).model]);
+      return { ok: true, json: async () => ({ done: true, message: { role: 'assistant', content: 'OK' } }) };
+    };
+    assert.equal(await checkInference(host, inventory, undefined, request), local.name);
+    await assert.rejects(checkInference(host, inventory, primary.name, request), /downloaded local model/);
+    await assert.rejects(checkInference(host, { models: [primary, { ...local, size: 0 }] }, undefined, request));
+    assert.deepEqual(calls, [['127.0.0.1', local.name]]);
+  }
+});

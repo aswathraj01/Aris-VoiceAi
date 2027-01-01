@@ -9,13 +9,18 @@ function localChatUrl(value) {
   return url;
 }
 
+function isDownloaded(model, name) {
+  return Boolean(model && !/cloud/i.test(name.split(':').at(-1)) &&
+    !model.remote_model && !model.remote_host && Number(model.size) > 0 &&
+    typeof model.digest === 'string' && model.digest.trim());
+}
+
 function requireLocalModel(tags, name) {
   // Ollama cloud models use cloud suffixes and remote model metadata.
   const models = Array.isArray(tags?.models) ? tags.models : [];
   const match = models.find(model => model && (model.name === name || model.name === name + ':latest'));
   if (!match) throw new Error('Local model is not installed. Run: ollama pull ' + name);
-  if (/cloud/i.test(name.split(':').at(-1)) || match.remote_model || match.remote_host ||
-      !(Number(match.size) > 0) || !match.digest) {
+  if (!isDownloaded(match, name)) {
     throw new Error('ARIS requires a downloaded local model, not a cloud-backed model.');
   }
   return match;
@@ -25,9 +30,12 @@ function selectModel(tags, explicit) {
   if (explicit) return requireLocalModel(tags, explicit).name;
   const primary = 'qwen3:8b';
   const fallback = 'qwen2.5-coder:7b';
-  const useFallback = Array.isArray(tags?.models) &&
-    !tags.models.some(m => m?.name === primary) && tags.models.some(m => m?.name === fallback);
-  return requireLocalModel(tags, useFallback ? fallback : primary).name;
+  const models = Array.isArray(tags?.models) ? tags.models : [];
+  const preferred = models.find(m => m?.name === primary);
+  if (isDownloaded(preferred, primary)) return primary;
+  // Decide before inference. Never replay a failed request on another model.
+  const hasFallback = models.some(m => m?.name === fallback);
+  return requireLocalModel(tags, hasFallback ? fallback : primary).name;
 }
 
 function allowTool(request, offline) {
